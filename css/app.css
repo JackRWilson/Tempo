@@ -104,6 +104,14 @@ h2 .ico{width:28px;height:28px}h2 .ico svg{width:17px;height:17px}
 .th small{color:var(--mut);font-size:13px}
 .st-done.tcard .ico,.st-modified.tcard .ico{box-shadow:inset 0 0 0 1px var(--ok)}
 .setup .btn{margin-top:8px;width:100%}
+.tacts{align-items:center}.tacts .gear{margin-inline-start:auto}
+.gear svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.back.big{display:inline-flex;align-items:center;min-height:44px;padding:0 14px 0 10px;margin:0 0 8px -2px;font-size:17px;border:1px solid var(--line);border-radius:3px;background:var(--panel)}
+.back.big:hover{background:var(--hover)}
+.wnav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.wnav a.btn{flex-direction:column;align-items:flex-start;justify-content:center;min-height:56px;padding:6px 12px;border-left:3px solid var(--k)}
+.wnav a:last-child:not(:first-child){align-items:flex-end;text-align:end}
+.wnav span{font:11px var(--mono);color:var(--mut)}.wnav b{font-weight:600;color:var(--strong)}
 
 /* plan */
 .tabs{display:flex;border-bottom:1px solid var(--line);margin-bottom:12px}

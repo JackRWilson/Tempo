@@ -69,7 +69,6 @@ function chip(s) {
   if (s.status === 'done') return '<span class="chip ok">Done</span>';
   if (s.status === 'modified') return '<span class="chip ok">Done · changed</span>';
   if (s.status === 'skipped') return '<span class="chip">Skipped</span>';
-  if (s.started) return '<span class="chip go">In progress</span>';
   return s.optional ? '<span class="chip">Optional</span>' : '';
 }
 const amount = s => s.kind === 'swim' ? `${num(s.dist)} ${unitP()} · ${fmtMin(s.min)}` : fmtMin(s.min);
@@ -105,7 +104,7 @@ function viewToday() {
     <article class="panel tcard g-${s.kind} st-${s.status}">
       <a class="cover" href="#w-${s.id}" data-a="start" data-id="${s.id}" aria-label="Open ${esc(s.title)}"></a>
       <div class="th">${ico(s.kind, 'lg')}<div><h2>${esc(s.title)}</h2><small>${meta(s)}</small></div>${chip(s)}</div>
-      <div class="acts"><a class="btn ghost sm" href="#day-${todayKey()}">Options</a>${!isDone(s) ? `<button class="btn ghost sm" data-a="fit" data-id="${s.id}">Swap with another day</button>` : ''}</div>
+      <div class="acts tacts">${!isDone(s) ? `<button class="btn ghost sm" data-a="fit" data-id="${s.id}">Swap with another day</button>` : ''}<a class="btn ghost sm sq gear" href="#day-${todayKey()}" aria-label="Options for ${esc(s.title)}" title="Options"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></div>
     </article>`).join('')}
   </div>`;
 }
@@ -195,7 +194,7 @@ function viewWorkout(id) {
   const open = ui.logOpen[s.id] || isDone(s) || s.log?.notes;
   return `<div class="wrap pad narrow">
     ${crumb(fmtDate(dateOf(w, s.day), { weekday: 'long' }), s.title)}
-    <a class="back" href="#today">‹ Today</a>
+    <a class="back big" href="#today">‹ Today</a>
     <header class="wh g-${s.kind}">${ico(s.kind, 'lg')}<div><h1>${esc(s.title)}</h1><p>${esc(s.purpose)}</p></div></header>
     <div class="metrics">
       <div><small>Duration</small><b>${fmtMin(s.min)}</b></div>
@@ -208,7 +207,14 @@ function viewWorkout(id) {
     <p class="muted sm">Equipment: ${esc(s.eq)}</p>
     ${body}
     ${open ? logCard(s) : `<button class="btn wide-btn" data-a="logopen" data-id="${s.id}">Log this workout</button>`}
+    ${wnav(w, s)}
   </div>`;
+}
+// Previous / next workout on the same day
+function wnav(w, s) {
+  const ss = daySess(w, s.day), i = ss.indexOf(s), prev = ss[i - 1], next = ss[i + 1];
+  if (!prev && !next) return '';
+  return `<nav class="wnav" aria-label="Other workouts today">${prev ? `<a class="btn ghost g-${prev.kind}" href="#w-${prev.id}"><span>‹ Previous</span><b>${esc(prev.title)}</b></a>` : '<span></span>'}${next ? `<a class="btn ghost g-${next.kind}" href="#w-${next.id}"><span>Next ›</span><b>${esc(next.title)}</b></a>` : ''}</nav>`;
 }
 function exCard(w, s, e, dk) {
   const x = EX[e.id], t = target(e, D, dk, w.ph?.deload), lg = s.log?.ex?.[e.k];
