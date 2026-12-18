@@ -3,13 +3,13 @@
 :root{color-scheme:dark;
   --bg:#1e1e1e;--side:#252526;--panel:#252526;--soft:#2d2d2d;--hover:#2a2d2e;--line:#3c3c3c;
   --ink:#d4d4d4;--strong:#ffffff;--mut:#9d9d9d;--input:#3c3c3c;
-  --accent:#007acc;--btn:#0e639c;--btn-h:#1177bb;--on:#ffffff;--ok:#89d185;--warn:#cca700;--bar:#333333;--status:#007acc;
+  --accent:#007acc;--btn:#0e639c;--btn-h:#1177bb;--on:#ffffff;--ok:#89d185;--warn:#cca700;--bar:#333333;--status:#2b2b2b;--status-ink:#a8a8a8;
   --swim:#569cd6;--bike:#dcdcaa;--run:#ce9178;--strength:#c586c0;--mobility:#4ec9b0;
   --mono:'JetBrains Mono',Consolas,'Courier New',monospace;--ui:'Segoe UI',system-ui,-apple-system,sans-serif}
 @media(prefers-color-scheme:light){:root{color-scheme:light;
   --bg:#ffffff;--side:#f3f3f3;--panel:#f8f8f8;--soft:#ececec;--hover:#e8e8e8;--line:#e0e0e0;
   --ink:#3b3b3b;--strong:#1f1f1f;--mut:#6e6e6e;--input:#ffffff;
-  --btn:#005fb8;--btn-h:#0258a8;--ok:#388a34;--warn:#bf8803;--bar:#2c2c2c;
+  --btn:#005fb8;--btn-h:#0258a8;--ok:#388a34;--warn:#bf8803;--bar:#2c2c2c;--status:#e4e4e4;--status-ink:#555555;
   --swim:#0070c1;--bike:#795e26;--run:#a31515;--strength:#af00db;--mobility:#267f99}}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
@@ -42,7 +42,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .nav a.on{color:#fff;border-top-color:#fff}
 .brand{display:none}
-.status{position:fixed;inset:auto 0 0 0;z-index:21;display:flex;gap:12px;align-items:center;min-height:22px;padding:0 10px env(safe-area-inset-bottom);background:var(--status);color:#fff;font:12px var(--mono);white-space:nowrap;overflow:hidden}
+.status{position:fixed;inset:auto 0 0 0;z-index:21;display:flex;gap:12px;align-items:center;min-height:22px;padding:0 10px env(safe-area-inset-bottom);background:var(--status);color:var(--status-ink);border-top:1px solid var(--line);font:12px var(--mono);white-space:nowrap;overflow:hidden}
 .status .r{margin-inline-start:auto}
 @media(min-width:900px){
   body{padding:0 0 22px 52px}
