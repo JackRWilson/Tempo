@@ -4,7 +4,7 @@ const STORE_KEY = 'tempo.v1';
 
 function defaults() {
   return {
-    v: 2,
+    v: 3,
     settings: { start: weekKeyOf(new Date()), wunit: 'lb', punit: 'm', maxHR: '', restHR: '', runsPerWeek: 3, deloadEvery: 4, setup: false },
     weeks: {}, checkins: {}, overrides: {}, exSubs: {}, t: {},
   };

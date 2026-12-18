@@ -48,7 +48,7 @@ const B = {};
 // ----- swim -----
 B['swim-tech'] = c => {
   const d1 = pick(DRILLS, c.gi * 2), d2 = pick(DRILLS, c.gi * 2 + 1);
-  const wu = c.block > 1 ? 300 : 200, reps = c.deload ? 3 : clampI(step(c, [3, 4, 4]) + (c.block >= 3 ? 1 : 0), 3, 5);
+  const wu = 200, reps = 3;
   const pull = c.gi % 2 === 1;
   const main = pull ? `${reps * 2} × 100 easy freestyle with pull buoy, 15 s rest` : `${reps} × 200 easy freestyle, 20 s rest`;
   const dist = wu + 400 + reps * 200 + 200;
@@ -60,7 +60,7 @@ B['swim-tech'] = c => {
     tips: SWIM_TIPS, alt: 'Short on time: drills plus 2 × 200 easy.' };
 };
 B['swim-threshold'] = c => {
-  const n = c.deload ? 6 : clampI(step(c, [8, 9, 10]) + (c.block >= 3 ? 2 : 0), 6, 12);
+  const n = c.deload ? 6 : clampI(step(c, [8, 9, 10]) + (c.block >= 3 ? 1 : 0), 6, 10);
   const fast = c.deload ? 0 : 4, dist = 300 + 200 + n * 100 + fast * 50 + 200;
   return { kind: 'swim', title: 'Threshold intervals', purpose: 'Raise the pace you can hold for race distances.', int: c.deload ? 'moderate' : 'hard', zone: 'Strong, sustainable · RPE 7', dist, min: swimMin(dist, n * 0.33 + 6),
     eq: 'Pool, pace clock',
@@ -80,7 +80,7 @@ B['swim-speed'] = c => {
     tips: ['Quality over quantity: stop the set if your stroke falls apart.', 'Strong kick for the first few strokes off each wall.'], alt: 'Shoulders tired: swap fast reps for kick-board sprints.' };
 };
 B['swim-mixed'] = c => {
-  const big = c.deload ? [100, 200, 100] : c.bw >= 3 ? [100, 200, 300, 400, 300, 200, 100] : [100, 200, 300, 200, 100];
+  const big = c.deload ? [100, 200, 100] : c.bw >= 3 ? [100, 200, 300, 300, 200, 100] : [100, 200, 300, 200, 100];
   const dist = 300 + 200 + big.reduce((a, b) => a + b, 0) + 200;
   return { kind: 'swim', title: 'Pyramid set', purpose: 'Mixed distances to train pacing across different lengths.', int: 'moderate', zone: 'Steady to moderately hard · RPE 5–7', dist, min: swimMin(dist, big.length * 0.4 + 5), eq: 'Pool',
     secs: [{ n: 'Warm-up', it: ['300 {u} easy', '4 × 50 {u}: drill of choice / swim'] },
@@ -89,7 +89,7 @@ B['swim-mixed'] = c => {
     tips: SWIM_TIPS, alt: 'Use a pull buoy for the longest rep to rest the legs.' };
 };
 B['swim-pace'] = c => {
-  const rounds = c.deload ? 2 : 3, n150 = c.deload ? 4 : step(c, [5, 6, 6]);
+  const rounds = c.deload ? 2 : step(c, [2, 3, 3]), n150 = 4;
   const dist = 300 + rounds * 300 + n150 * 150 + 200;
   return { kind: 'swim', title: 'Pace control', purpose: 'Learn to judge and hold an even pace: the most useful race skill in the water.', int: 'moderate', zone: 'Descending effort, then steady · RPE 5–7', dist, min: swimMin(dist, 8), eq: 'Pool, pace clock',
     secs: [{ n: 'Warm-up', it: ['300 {u} easy'] },
@@ -99,7 +99,7 @@ B['swim-pace'] = c => {
     tips: ['Count strokes per length; keep it the same as you tire.', 'Start conservatively; it is about consistency, not speed.'], alt: 'Swap 150s for 100s if the clock is hard to see.' };
 };
 B['swim-endurance'] = c => {
-  const reps = c.deload ? 2 : clampI(step(c, [3, 3, 4]) + (c.block >= 3 ? 1 : 0), 2, 5), dist = 300 + reps * 400 + 200 + 200;
+  const reps = c.deload ? 2 : clampI(step(c, [3, 3, 4]) + (c.block >= 3 ? 1 : 0), 2, 4), dist = 300 + reps * 400 + 200 + 200;
   return { kind: 'swim', title: 'Endurance swim', purpose: 'Long aerobic repeats to build swim-specific endurance.', int: 'moderate', zone: 'Steady aerobic · RPE 4–5', dist, min: swimMin(dist, reps * 0.5 + 4), eq: 'Pool; pull buoy optional',
     secs: [{ n: 'Warm-up', it: ['300 {u} easy, include 4 × 25 {u} drill'] },
       { n: 'Main set', it: [`${reps} × 400 {u} steady, 30 s rest`, 'Option: swim the last 400 with a pull buoy'] },
@@ -108,7 +108,7 @@ B['swim-endurance'] = c => {
     tips: SWIM_TIPS, alt: 'Short on time: 2 × 400 steady.' };
 };
 B['swim-steady'] = c => {
-  const cont = c.deload ? 600 : clampI(step(c, [800, 1000, 1200]) + (c.block - 1) * 100, 600, 1500), dist = 300 + cont + 400 + 200;
+  const cont = c.deload ? 800 : clampI(step(c, [1200, 1400, 1500]) + (c.block - 1) * 100, 800, 1500), dist = 300 + cont + 400 + 200;
   return { kind: 'swim', title: 'Long steady swim', purpose: 'Continuous swimming to build aerobic durability and a smooth, repeatable stroke.', int: 'moderate', zone: 'Steady aerobic · RPE 4–5', dist, min: swimMin(dist, 3), eq: 'Pool',
     secs: [{ n: 'Warm-up', it: ['300 {u} easy'] },
       { n: 'Main set', it: [`${cont} {u} continuous at a steady, even pace`, 'Breathe bilaterally where comfortable', '4 × 100 {u} slightly quicker, 15 s rest'] },
@@ -128,7 +128,7 @@ B['swim-longmix'] = c => {
 const bikeWarm = ['10 min easy spin, gradually raise resistance', 'Last 3 min: 3 × 20 s at higher cadence (100+ rpm)'];
 const bike = (o, c) => ({ kind: 'bike', eq: 'Stationary bike, HR monitor, towel and water', tips: BIKE_TIPS, ...o });
 B['bike-threshold'] = c => {
-  const n = c.deload ? 3 : step(c, [4, 4, 5]), m = c.deload ? 3 : step(c, [4, 5, 5]) + (c.block >= 3 ? 1 : 0);
+  const n = c.deload ? 3 : step(c, [4, 4, 5]), m = c.deload ? 3 : step(c, [4, 5, 4]);
   return bike({ title: 'Threshold intervals', purpose: 'Lift the effort you can sustain for long periods.', int: c.deload ? 'moderate' : 'hard', zone: 'Zone 4 {z4} on the work, Zone 2 between', min: 20 + n * m + (n - 1) * 3,
     secs: [{ n: 'Warm-up', it: bikeWarm }, { n: 'Main set', it: [`${n} × ${m} min Zone 4 {z4}`, '3 min easy Zone 2 spin between', 'Cadence 85–95 rpm; add resistance until HR reaches Zone 4 by minute 2'] }, { n: 'Cool-down', it: ['10 min easy spin'] }],
     alt: 'Low energy: ride 45 min Zone 2 instead.' }, c);
@@ -140,19 +140,19 @@ B['bike-z5'] = c => {
     alt: 'Tired legs: 6 × 30 s instead of 1 min.' }, c);
 };
 B['bike-hill'] = c => {
-  const n = c.deload ? 3 : step(c, [5, 5, 6]), m = c.bw >= 3 && !c.deload ? 4 : 3;
+  const n = c.deload ? 3 : step(c, [5, 5, 6]), m = 3;
   return bike({ title: 'Hill simulation', purpose: 'High-resistance, low-cadence efforts for muscular strength on the bike.', int: c.deload ? 'moderate' : 'hard', zone: 'Zone 4 {z4} at low cadence', min: 20 + n * m + (n - 1) * 3,
     secs: [{ n: 'Warm-up', it: bikeWarm }, { n: 'Main set', it: [`${n} × ${m} min high resistance at 60–70 rpm, Zone 4 {z4}`, '3 min easy spin at 90 rpm between', 'Seated, smooth pedal stroke; stand for the final 30 s if you like'] }, { n: 'Cool-down', it: ['10 min easy spin'] }],
     tips: ['Keep knees tracking straight; no grinding below 55 rpm.', ...BIKE_TIPS], alt: 'Knee discomfort: keep cadence above 75 rpm with less resistance.' }, c);
 };
 B['bike-tempo'] = c => {
-  const m = c.deload ? 8 : step(c, [10, 12, 12]) + (c.block >= 3 ? 3 : 0);
-  return bike({ title: 'Tempo ride', purpose: 'Sustained Zone 3 to build muscular endurance.', int: c.deload ? 'easy' : 'moderate', zone: 'Zone 3 {z3}', min: 20 + 3 * m + 10,
-    secs: [{ n: 'Warm-up', it: ['10 min easy spin'] }, { n: 'Main set', it: [`3 × ${m} min Zone 3 {z3}, cadence 85–90`, '5 min easy between'] }, { n: 'Cool-down', it: ['5–10 min easy spin'] }],
-    alt: 'Swap to 2 × the same blocks if short on time.' }, c);
+  const m = c.deload ? 10 : step(c, [12, 15, 15]);
+  return bike({ title: 'Tempo ride', purpose: 'Sustained Zone 3 to build muscular endurance.', int: c.deload ? 'easy' : 'moderate', zone: 'Zone 3 {z3}', min: 20 + 2 * m + 5,
+    secs: [{ n: 'Warm-up', it: ['10 min easy spin'] }, { n: 'Main set', it: [`2 × ${m} min Zone 3 {z3}, cadence 85–90`, '5 min easy between'] }, { n: 'Cool-down', it: ['10 min easy spin'] }],
+    alt: 'Short on time: one block instead of two.' }, c);
 };
 B['bike-z2'] = c => {
-  const m = c.deload ? 40 : step(c, [45, 50, 55]);
+  const m = c.deload ? 35 : step(c, [40, 45, 45]);
   return bike({ title: 'Zone 2 endurance ride', purpose: 'Easy aerobic volume that builds fitness without fatigue.', int: 'easy', zone: 'Zone 2 {z2}', min: m,
     secs: [{ n: 'Warm-up', it: ['5 min easy'] }, { n: 'Main set', it: [`${m - 10} min steady Zone 2 {z2}`, 'Cadence 85–95, moderate resistance', 'Should be able to talk in full sentences'] }, { n: 'Cool-down', it: ['5 min easy'] }],
     alt: 'Elliptical or rower at the same effort.' }, c);
@@ -166,11 +166,11 @@ B['bike-cadence'] = c => {
 B['bike-recovery'] = c => bike({ title: 'Recovery ride', purpose: 'Very easy spin to help the legs recover.', int: 'easy', zone: 'Zone 1 {z1}', min: 35,
   secs: [{ n: 'Ride', it: ['35 min very easy, Zone 1 {z1}', 'Light resistance, cadence 85–95', 'Finish feeling fresher than when you started'] }], alt: 'Skip it if you are tired; easy walking also works.' }, c);
 B['bike-long'] = c => {
-  const m = c.deload ? 60 : Math.min(150, 75 + 5 * (c.block - 1) + 10 * (c.bw - 1));
-  const tempo = !c.deload && c.block >= 2 && c.gi % 2 === 0;
+  const m = c.deload ? 50 : Math.min(65, 55 + 5 * (c.bw - 1) + 5 * Math.min(c.block - 1, 1));
+  const tempo = !c.deload && c.block >= 2 && c.ri % 2 === 0;
   return bike({ title: 'Long aerobic ride', purpose: 'Your longest bike session: aerobic endurance and time in the saddle.', int: tempo ? 'moderate' : 'easy', zone: tempo ? 'Zone 2 {z2} with Zone 3 {z3} blocks' : 'Zone 2 {z2}', min: m,
     secs: [{ n: 'Warm-up', it: ['10 min easy'] },
-      { n: 'Main set', it: tempo ? [`${m - 20} min Zone 2 {z2}`, 'In the second half: 2 × 10 min Zone 3 {z3}, 5 min easy between', 'Change hand position and cadence every 10 min'] : [`${m - 20} min steady Zone 2 {z2}`, 'Practise fuelling: drink every 15 min, carbs if over 75 min', 'Vary cadence 80–95 to stay fresh'] },
+      { n: 'Main set', it: tempo ? [`${m - 20} min Zone 2 {z2}`, 'In the second half: 2 × 10 min Zone 3 {z3}, 5 min easy between', 'Change hand position and cadence every 10 min'] : [`${m - 20} min steady Zone 2 {z2}`, 'Practise fuelling: drink every 15 min', 'Vary cadence 80–95 to stay fresh'] },
       { n: 'Cool-down', it: ['10 min easy, then straight to the brick run'] }],
     eq: 'Stationary bike, bottles, fuel, towel; treadmill nearby for the brick', alt: 'Split into 2 rides on the same day if needed.' }, c);
 };
@@ -179,7 +179,7 @@ B['alt-elliptical'] = c => ({ kind: 'bike', title: 'Elliptical or rower (Zone 2)
 
 // ----- run -----
 const run = o => ({ kind: 'run', eq: 'Treadmill (1% incline) or outdoor route', tips: RUN_TIPS, ...o });
-const easyMin = c => c.deload ? 25 : Math.min(55, 30 + 5 * (c.bw - 1) + 5 * Math.min(c.block - 1, 3));
+const easyMin = c => c.deload ? 25 : Math.min(35, 25 + 5 * (c.bw - 1) + 5 * Math.min(c.block - 1, 1));
 B['run-easy'] = c => {
   const m = easyMin(c), strides = !c.deload && c.gi % 2 === 1;
   return run({ title: 'Easy run', purpose: 'Aerobic base: relaxed, conversational running that builds durability.', int: 'easy', zone: 'Zone 2 {z2}', min: m,
@@ -187,9 +187,9 @@ B['run-easy'] = c => {
     alt: 'Short on time: 25 min easy.' });
 };
 B['run-tempo'] = c => {
-  const [n, m] = step(c, [[2, 8], [2, 10], [3, 8]]);
-  return run({ title: 'Tempo run', purpose: 'Comfortably hard running to raise the pace you can sustain.', int: 'moderate', zone: 'Zone 3–4 {z3} on the blocks', min: 20 + n * m + (n - 1) * 2,
-    secs: [{ n: 'Warm-up', it: ['10 min easy, last minute a little quicker'] }, { n: 'Main set', it: [`${n} × ${m} min at tempo: Zone 3 to low Zone 4, RPE 6–7`, '2 min easy jog between'] }, { n: 'Cool-down', it: ['10 min easy'] }],
+  const [n, m] = step(c, [[2, 8], [2, 10], [3, 7]]);
+  return run({ title: 'Tempo run', purpose: 'Comfortably hard running to raise the pace you can sustain.', int: 'moderate', zone: 'Zone 3–4 {z3} on the blocks', min: 16 + n * m + (n - 1) * 2,
+    secs: [{ n: 'Warm-up', it: ['8 min easy, last minute a little quicker'] }, { n: 'Main set', it: [`${n} × ${m} min at tempo: Zone 3 to low Zone 4, RPE 6–7`, '2 min easy jog between'] }, { n: 'Cool-down', it: ['8 min easy'] }],
     alt: 'Feeling flat: run it all at Zone 2.' });
 };
 B['run-fartlek'] = c => {
@@ -199,19 +199,19 @@ B['run-fartlek'] = c => {
     alt: 'Swap for 30 min easy with strides.' });
 };
 B['run-progression'] = c => {
-  const m = step(c, [35, 40, 45]);
+  const m = step(c, [30, 35, 40]);
   return run({ title: 'Progression run', purpose: 'Start easy and finish strong: pacing control and fatigue resistance.', int: 'moderate', zone: 'Zone 2 {z2} building to Zone 4 {z4}', min: m,
     secs: [{ n: 'Run', it: [`First ${Math.round(m * 0.5)} min: Zone 2 {z2}`, `Next ${Math.round(m * 0.35)} min: Zone 3 {z3}`, `Last ${m - Math.round(m * 0.5) - Math.round(m * 0.35)} min: Zone 4 {z4}`, 'Treadmill: raise speed a little every 5 min'] }, { n: 'Cool-down', it: ['5 min walk'] }],
     alt: 'Stop the build at Zone 3 if legs are heavy.' });
 };
 B['run-cruise'] = c => {
-  const n = step(c, [4, 5, 6]);
-  return run({ title: 'Cruise intervals', purpose: 'Controlled threshold repeats with short recoveries. Strong, never all-out.', int: 'moderate', zone: 'Low Zone 4 {z4} on the reps', min: Math.round(20 + n * 3 + (n - 1) * 1.5),
-    secs: [{ n: 'Warm-up', it: ['10 min easy', '3 × 20 s strides'] }, { n: 'Main set', it: [`${n} × 3 min at low Zone 4 {z4} (RPE 7), controlled: you could do one more`, '90 s easy jog between'] }, { n: 'Cool-down', it: ['10 min easy'] }],
+  const n = step(c, [4, 5, 5]);
+  return run({ title: 'Cruise intervals', purpose: 'Controlled threshold repeats with short recoveries. Strong, never all-out.', int: 'moderate', zone: 'Low Zone 4 {z4} on the reps', min: Math.round(16 + n * 3 + (n - 1) * 1.5),
+    secs: [{ n: 'Warm-up', it: ['8 min easy', '3 × 20 s strides'] }, { n: 'Main set', it: [`${n} × 3 min at low Zone 4 {z4} (RPE 7), controlled: you could do one more`, '90 s easy jog between'] }, { n: 'Cool-down', it: ['8 min easy'] }],
     alt: 'Tired: 3 reps only, or make it a tempo run.' });
 };
 B['run-brick'] = c => {
-  const m = c.deload ? 12 : step(c, [15, 20, 25]), fin = !c.deload && c.block >= 2;
+  const m = c.deload ? 12 : step(c, [15, 18, 20]), fin = !c.deload && c.block >= 2;
   return run({ title: 'Brick run', purpose: 'Run straight off the bike to train the transition legs.', int: 'easy', zone: fin ? 'Zone 2 {z2}, last 5 min Zone 3 {z3}' : 'Zone 2 {z2}', min: m + 2, eq: 'Treadmill next to the bike, shoes ready',
     secs: [{ n: 'Transition', it: ['Change shoes within 2–3 min of finishing the ride'] }, { n: 'Run', it: [fin ? `${m - 5} min Zone 2 {z2}, then 5 min Zone 3 {z3}` : `${m} min easy, Zone 2 {z2}`, 'Short quick steps for the first few minutes until the legs come back'] }, { n: 'Cool-down', it: ['2 min walk'] }],
     alt: 'Short on time: 10 min easy.' });
@@ -223,6 +223,12 @@ for (const [k, r] of Object.entries(MOB)) B['mob-' + k] = () => ({ kind: 'mobili
   secs: [{ n: 'Routine', it: r.drills.map(d => `${d[0]}: ${d[1]}. ${d[2]}`) }], tips: ['Move slowly and breathe; never force a stretch into pain.'], alt: 'Short version: first three drills only.' });
 
 // ----- strength -----
+// About 45 s of work per set plus rest; in a superset the first move's rest is skipped.
+function strMin(ex) {
+  let t = 8;
+  ex.forEach((e, i) => { const next = ex[i + 1]; t += e.sets * (0.75 + (e.ss && next?.ss === e.ss ? 0 : e.rest / 60)); });
+  return Math.round(t / 5) * 5;
+}
 function strengthSession(tpl, c, D) {
   const t = STR[tpl];
   const ex = t.slots.map((s, i) => {
@@ -232,7 +238,7 @@ function strengthSession(tpl, c, D) {
   });
   const sets = ex.reduce((a, e) => a + e.sets, 0);
   return { kind: 'strength', tpl, title: t.title, purpose: t.purpose, int: tpl === 'C' || c.deload ? 'moderate' : 'hard',
-    zone: c.deload ? 'Deload: same weights, fewer sets, 3–4 reps in reserve' : `Leave ${tpl === 'C' ? '3' : '1–2'} reps in reserve`, min: Math.round(10 + sets * 2.3), ex, eq: 'Dumbbells, barbell, cables, machines (see each exercise)',
+    zone: c.deload ? 'Deload: same weights, fewer sets, 3–4 reps in reserve' : `Leave ${tpl === 'C' ? '3' : '1–2'} reps in reserve`, min: strMin(ex), ex, eq: 'Dumbbells, barbell, cables, machines (see each exercise)',
     secs: [{ n: 'Warm-up', it: ['5 min easy cardio', tpl === 'A' ? 'Band pull-aparts and arm circles, 2 × 15' : '10 bodyweight squats, 10 glute bridges, 10 leg swings each side', 'One or two light ramp-up sets of the first exercise'] }],
     tips: ['Log weight, reps and RIR for every set. Your next target is calculated from it.', 'Tick "form or recovery was off" if needed and the weight will hold.'], alt: 'Short on time: do the first four exercises only.' };
 }
@@ -242,8 +248,8 @@ const PLAN = [
   [['str-a', 'strA'], ['swim-tech', 'swim-tech']],
   [['bike-hard', c => pick(['bike-tempo', 'bike-threshold', 'bike-z5', 'bike-hill'], c.ri)], ['run-1', 'run-easy']],
   [['str-b', 'strB'], ['mob-1', c => c.gi % 2 ? 'mob-itb' : 'mob-hips']],
-  [['swim-int', c => c.deload ? 'swim-tech' : pick(['swim-threshold', 'swim-speed', 'swim-mixed', 'swim-pace'], c.ri)], ['bike-easy', c => c.deload ? 'bike-recovery' : pick(['bike-z2', 'bike-cadence', 'bike-z2'], c.ri)], ['run-3', c => c.deload ? 'run-easy' : pick(['run-tempo', 'run-fartlek', 'run-progression', 'run-cruise'], c.ri), 'third']],
-  [['str-c', 'strC', 'opt'], ['mob-2', 'mob-thoracic', 'opt']],
+  [['swim-int', c => c.deload ? 'swim-tech' : pick(['swim-threshold', 'swim-speed', 'swim-mixed', 'swim-pace'], c.ri)], ['run-3', c => c.deload ? 'run-easy' : pick(['run-tempo', 'run-fartlek', 'run-progression', 'run-cruise'], c.ri), 'third']],
+  [['str-c', 'strC', 'opt'], ['bike-easy', c => c.deload ? 'bike-recovery' : pick(['bike-z2', 'bike-cadence', 'bike-z2'], c.ri)]],
   [['bike-long', 'bike-long'], ['run-brick', 'run-brick']],
   [['swim-long', c => pick(['swim-endurance', 'swim-steady', 'swim-longmix'], c.ri)], ['mob-3', c => c.gi % 2 ? 'mob-recovery' : 'mob-itb']],
 ];
@@ -281,7 +287,7 @@ function refreshPlanned(w, D) {
   for (const f of fresh.sessions) {
     if (out.some(s => s.id === f.id)) continue;
     const old = byId[f.id];
-    out.push(old ? { ...f, day: old.day, ord: old.ord } : f);
+    out.push(old && old.moved ? { ...f, day: old.day, ord: old.ord } : f);
   }
   w.sessions = out;
 }
