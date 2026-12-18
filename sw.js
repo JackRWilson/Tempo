@@ -1,0 +1,22 @@
+/* Offline support: the app works with no signal (e.g. in the gym or at the pool).
+   Files come from the network when it answers quickly and from the cache otherwise.
+   Bump VERSION if you need to force-clear old caches. */
+const VERSION = 'tempo-v1';
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/library.js', 'js/engine.js', 'js/store.js', 'js/ui.js', 'manifest.webmanifest', 'icons/icon-192.png'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  // Network first (always fresh when online), cache when offline or the network takes over 3 s.
+  e.respondWith(caches.open(VERSION).then(async cache => {
+    const net = fetch(e.request).then(res => { if (res.ok || res.type === 'opaque') cache.put(e.request, res.clone()); return res; });
+    const slow = new Promise(r => setTimeout(r, 3000)).then(() => cache.match(e.request, { ignoreSearch: true }));
+    try { return await Promise.race([net, slow.then(hit => hit || net)]); }
+    catch (err) { return (await cache.match(e.request, { ignoreSearch: true })) || Response.error(); }
+  }));
+});
