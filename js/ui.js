@@ -799,6 +799,7 @@ function steps(w, s) {
 window.TempoApp = {
   sync: Sync.state,
   check: Sync.run,
+  redraw,
   isSetUp: () => D.settings.setup,
   onChange(fn) { onSave.add(fn); statusWatchers.add(fn); },
   // The sessions of a day, in order. Skipped ones are left out.
