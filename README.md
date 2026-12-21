@@ -48,10 +48,11 @@ python -m http.server 8000
 | --- | --- |
 | `index.html` | App shell |
 | `css/app.css` | Styles |
+| `js/version.js` | App version |
 | `js/library.js` | Exercise library, strength templates, mobility routines, swim drills |
 | `js/engine.js` | Plan generation, deloads, strength targets, schedule checks, volume |
 | `js/store.js` | Local storage |
 | `js/ui.js` | Views and interactions |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installable app and offline support |
 
-Installed copies pick up new deploys automatically whenever they're online. If a phone ever seems stuck on an old version, bump `VERSION` in `sw.js`.
+Installed copies pick up new deploys automatically whenever they're online. If a phone ever seems stuck on an old version, bump the version in `js/version.js` (also shown at the bottom of Settings).

@@ -13,7 +13,7 @@ const ICON = {
   mobility: '<circle cx="12" cy="4" r="2"/><path d="M3 9.5c3 1 6 1.5 9 1.5s6-.5 9-1.5M12 11v4l-4 6M12 15l4 6"/>',
 };
 const ico = (k, cls = '') => `<span class="ico c-${k} ${cls}" title="${KIND[k]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg></span>`;
-const ui = { wk: null, month: null, mode: 'week', modal: null, ticks: {}, pick: {}, charts: [], lift: null, logOpen: {} };
+const ui = { wk: null, month: null, mode: 'week', modal: null, peek: {}, charts: [], lift: null, logOpen: {} };
 try { ui.mode = localStorage.getItem('tempo.planMode') || 'week'; } catch (e) { }
 
 // ---------- data helpers ----------
@@ -197,13 +197,12 @@ function viewWorkout(id) {
   const [w, s] = findS(id);
   if (!s) return `<div class="wrap pad"><p>Workout not found.</p><a href="#today">Back</a></div>`;
   const dk = ymd(dateOf(w, s.day));
-  const tick = (i, j) => { const k = `${id}:${i}:${j}`; return `<label class="tick"><input type="checkbox" data-a="tick" data-k="${k}" ${ui.ticks[k] ? 'checked' : ''}><span></span></label>`; };
   const str = s.kind === 'strength', plain = str && !w.ph?.deload && s.mod !== 'easier';
   const fresh = str && !isDone(s) && s.ex.some(e => target(e, D, dk, w.ph?.deload).w == null);
-  const secs = s.secs.map((x, i) => `<section class="panel step"><h3>${esc(x.n)}</h3><ul>${x.it.map((t, j) => `<li>${tick(i, j)}<span>${fill(t)}</span></li>`).join('')}</ul></section>`).join('');
+  const secs = s.secs.map(x => `<section class="panel step"><h3>${esc(x.n)}</h3><ul>${x.it.map(t => `<li>${fill(t)}</li>`).join('')}</ul></section>`).join('');
   const body = str ? secs + (fresh ? '<p class="note">No target yet? Pick a weight that leaves the listed reps in reserve (RIR). Next time it is set for you.</p>' : '') + s.ex.map(e => exCard(w, s, e, dk)).join('')
     : secs + `<details class="panel step"><summary>Technique reminders</summary><ul class="dots">${s.tips.map(t => `<li>${fill(t)}</li>`).join('')}</ul><p class="muted">Alternative: ${esc(s.alt)}</p></details>`;
-  const open = ui.logOpen[s.id] || isDone(s) || s.log?.notes;
+  const open = ui.logOpen[s.id] || isDone(s) || ['min', 'hr', 'dist', 'rpe', 'feel', 'notes'].some(f => s.log?.[f]);
   return `<div class="wrap pad narrow">
     ${crumb(fmtDate(dateOf(w, s.day), { weekday: 'long' }), s.title)}
     <a class="back big" href="#today">‹ Today</a>
@@ -254,7 +253,7 @@ function exCard(w, s, e, dk) {
   </section>`;
 }
 function logCard(s) {
-  const l = s.log || {}, p = ui.pick[s.id] || {}, rpe = p.rpe ?? l.rpe, feel = p.feel ?? l.feel;
+  const l = s.log || {}, rpe = l.rpe, feel = l.feel;
   const strength = s.kind === 'strength', cardio = !strength && s.kind !== 'mobility';
   const dist = s.kind === 'swim' ? unitP() : s.kind === 'run' ? 'km or mi' : 'optional';
   return `<section class="panel log" id="log"><h2>Log workout</h2>
@@ -317,19 +316,25 @@ function sessionsIn(keys, kind) {
 }
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const mins = s => +s.log?.min || s.min;
-const amt = s => s.kind === 'swim' ? (+s.log?.dist || s.dist) : s.kind === 'strength' ? s.ex.reduce((a, e) => a + e.sets, 0) : s.kind === 'mobility' ? 1 : mins(s);
+const amt = s => s.kind === 'swim' ? (+s.log?.dist || s.dist) : s.kind === 'strength' ? (setsLogged(s) || setsTotal(s)) : s.kind === 'mobility' ? 1 : mins(s);
 function trendWord(now, before, up, down) { if (now == null || before == null) return ''; const d = now - before; return Math.abs(d) < 0.4 ? 'Steady' : d > 0 ? up : down; }
 const doneIn = (k, kind) => sessionsIn([k], kind).filter(x => isDone(x.s));
-function sportCard(kind, keys, k4) {
-  const unit = { swim: unitP(), bike: 'min', run: 'min', strength: 'sets', mobility: 'sessions' }[kind];
-  const recent = sessionsIn(k4, kind).filter(x => !(x.s.optional && !isDone(x.s)));
-  const done = recent.filter(x => isDone(x.s)), prev = sessionsIn(keys.slice(-8, -4), kind).filter(x => isDone(x.s));
+const UNIT = kind => ({ swim: unitP(), bike: 'min', run: 'min', strength: 'sets', mobility: 'sessions' })[kind];
+const planAmt = s => s.kind === 'swim' ? s.dist : s.kind === 'strength' ? setsTotal(s) : s.kind === 'mobility' ? 1 : s.min;
+// Done and planned amounts for the whole week, Monday to Sunday
+function weekGoal(w, kind) {
+  const ss = w.sessions.filter(s => s.kind === kind), d = ss.filter(isDone);
+  return { n: d.length, of: ss.length, did: d.reduce((a, s) => a + amt(s), 0), plan: ss.reduce((a, s) => a + planAmt(s), 0) };
+}
+function sportCard(w, kind, keys, k4) {
+  const unit = UNIT(kind), wk = weekGoal(w, kind);
+  const done = sessionsIn(k4, kind).filter(x => isDone(x.s)), prev = sessionsIn(keys.slice(-8, -4), kind).filter(x => isDone(x.s));
   const perWeek = keys.map(k => D.weeks[k] ? doneIn(k, kind).reduce((a, x) => a + amt(x.s), 0) : null);
   const rpeNow = avg(done.map(x => +x.s.log?.rpe).filter(Boolean)), rpePrev = avg(prev.map(x => +x.s.log?.rpe).filter(Boolean));
   const feelNow = avg(done.map(x => +x.s.log?.feel).filter(Boolean)), feelPrev = avg(prev.map(x => +x.s.log?.feel).filter(Boolean));
   const vNow = avg(perWeek.slice(-4).filter(v => v != null)), vPrev = avg(perWeek.slice(-8, -4).filter(v => v != null));
   const stats = [
-    ['Completed', recent.length ? `${done.length}/${recent.length}` : '–', recent.length ? `${Math.round(done.length / recent.length * 100)}%` : ''],
+    ['This week', `${num(wk.did)}/${num(wk.plan)} ${unit}`, wk.plan ? `${Math.round(wk.did / wk.plan * 100)}%` : ''],
     ['Weekly avg', vNow != null ? `${num(vNow)} ${unit}` : '–', vPrev ? `${vNow >= vPrev ? '+' : ''}${Math.round((vNow - vPrev) / vPrev * 100)}% vs prior` : ''],
     ...(kind !== 'mobility' ? [['Effort', rpeNow ? `RPE ${rpeNow.toFixed(1)}` : '–', trendWord(rpeNow, rpePrev, 'Higher', 'Lower')]] : []),
     ...(done.some(x => okHR(x.s.log?.hr) || +x.s.log?.min) ? [
@@ -354,7 +359,7 @@ function sportCard(kind, keys, k4) {
     <h2>${ico(kind)} ${KIND[kind]}</h2>
     <div class="stats">${stats.map(([a, b, c]) => `<div><small>${a}</small><b>${b}</b>${c ? `<span>${c}</span>` : ''}</div>`).join('')}</div>
     ${chart([{ name: KIND[kind], kind, vals: perWeek, tip: v => `${num(v)} ${unit}` }], keys.map(fmtShort), { label: `${KIND[kind]} per week`, h: 130 })}
-    <p class="muted sm">Completed per week (${unit}).</p>
+    <p class="muted sm">Completed per week (${unit}). Averages cover the last 4 weeks.</p>
     ${extra}
   </section>`;
 }
@@ -362,9 +367,9 @@ function viewProgress() {
   const w = ensureCurrent();
   ui.charts = [];
   if (!w) return `<div class="wrap pad">${crumb('Progress')}<h1>Progress</h1><p class="muted">Your plan has not started yet.</p></div>`;
-  const keys = weekKeysBack(NW), k4 = keys.slice(-4), all = sessionsIn(k4).filter(x => !(x.s.optional && !isDone(x.s)));
-  const done = all.filter(x => isDone(x.s)), hours = done.reduce((a, x) => a + mins(x.s), 0) / 60;
-  const rpe = avg(done.map(x => +x.s.log?.rpe).filter(Boolean)), feelAll = avg(done.map(x => +x.s.log?.feel).filter(Boolean));
+  const keys = weekKeysBack(NW), k4 = keys.slice(-4), all = w.sessions, done = all.filter(isDone);
+  const hours = done.reduce((a, s) => a + mins(s), 0) / 60, hoursPlan = all.reduce((a, s) => a + s.min, 0) / 60;
+  const rpe = avg(done.map(s => +s.log?.rpe).filter(Boolean)), feelAll = avg(done.map(s => +s.log?.feel).filter(Boolean));
   const ck = D.checkins[w.key]?.fatigue, prevCk = D.checkins[ymd(addDays(parseYmd(w.key), -7))]?.fatigue, ov = D.overrides[w.key];
   let next = null; for (let i = 0; i < 10 && !next; i++) { const k = ymd(addDays(parseYmd(w.key), 7 * i)); if (phaseFor(k, D)?.deload) next = k; }
   let msg = '';
@@ -378,13 +383,18 @@ function viewProgress() {
   const rpeW = keys.map(k => { const v = avg(doneIn(k).map(x => +x.s.log?.rpe).filter(Boolean)); return v == null ? null : v / 2; });
   return `<div class="wrap pad">
     ${crumb('Progress')}
-    <h1>Progress</h1>
+    <h1>This week</h1>
+    <p class="muted">${fmtShort(w.key)} – ${fmtShort(weekEnd(w.key))} · ${esc(phaseLabel(w.ph))}</p>
     <div class="kpis">
-      <div><small>Sessions (4 wk)</small><b>${done.length}<em>/${all.length}</em></b></div>
-      <div><small>Hours (4 wk)</small><b>${hours.toFixed(1)}</b></div>
+      <div><small>Sessions</small><b>${done.length}<em>/${all.length}</em></b></div>
+      <div><small>Hours</small><b>${hours.toFixed(1)}<em>/${hoursPlan.toFixed(1)}</em></b></div>
       <div><small>Avg effort</small><b>${rpe ? rpe.toFixed(1) : '–'}<em>${rpe ? ' RPE' : ''}</em></b></div>
       <div><small>Body feeling</small><b>${feelAll ? FEEL[Math.round(feelAll) - 1] : '–'}</b></div>
     </div>
+    <section class="panel">
+      <h2>Done this week</h2>
+      ${KINDS.map(k => { const g = weekGoal(w, k); return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(g.did)} of ${num(g.plan)} ${UNIT(k)}</span><div class="bar"><i style="width:${Math.min(100, g.did / g.plan * 100)}%"></i></div></div>` : ''; }).join('')}
+    </section>
     <section class="panel">
       <h2>Training hours per week</h2>
       ${chart(hoursBy, labels, { fmt: v => v.toFixed(1), label: 'Hours per sport per week', h: 190 })}
@@ -398,7 +408,7 @@ function viewProgress() {
         ${chart([{ name: 'Recovery (check-in)', kind: 'mobility', vals: recov, tip: v => ['Drained', 'Tired', 'OK', 'Good', 'Fresh'][Math.round(v) - 1] }, { name: 'Body feel (logs)', kind: 'swim', vals: feelW, dash: true, tip: v => FEEL[Math.round(v) - 1] }, { name: 'Effort (RPE ÷ 2)', kind: 'run', vals: rpeW, dash: true, tip: v => `RPE ${(v * 2).toFixed(1)}` }], labels, { min: 1, max: 5, fmt: v => ['', 'Low', '', 'Mid', '', 'High'][Math.round(v)] || '', label: 'Recovery, feel and effort', h: 150 })}
         <p class="muted sm">Recovery and feel rising while effort holds steady means you're absorbing the training.</p>
       </section>
-      ${KINDS.map(k => sportCard(k, keys, k4)).join('')}
+      ${KINDS.map(k => sportCard(w, k, keys, k4)).join('')}
     </div>
   </div>`;
 }
@@ -430,6 +440,7 @@ function viewPrefs() {
       <div class="acts"><button class="btn ghost" data-a="export">Copy backup</button><button class="btn ghost" data-a="import-open">Restore from backup</button><button class="btn ghost danger" data-a="reset">Reset everything</button></div>
       <div id="data-x"></div>
     </section>
+    <p class="muted sm mono">Tempo version ${esc(APP_VERSION)}</p>
   </div>`;
 }
 
@@ -506,34 +517,32 @@ function beginWorkout(id) {
   restartClock(s); commit(w);
 }
 function workoutCells(w, s) {
-  const l = s.log || {}, str = s.kind === 'strength', live = isLive(s), cell = (k, v, id) => `<div ${id ? `id="${id}"` : ''}><small>${k}</small><b>${v}</b></div>`;
-  const clock = k => `<button id="bar-clock" class="clock" data-a="clock-reset" data-id="${s.id}" title="Tap to restart the clock"><small>${k}</small><b>0:00</b></button>`;
+  const l = s.log || {}, str = s.kind === 'strength', cell = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
+  const clock = `<button id="bar-clock" class="clock" data-a="clock-reset" data-id="${s.id}" title="Tap to restart the timer"><small>Timer</small><b>0:00</b></button>`;
   if (isDone(s)) return [str ? cell('Sets done', `${setsLogged(s)}/${setsTotal(s)}`) : s.kind === 'swim' ? cell('Distance', `${num(+l.dist || s.dist)} ${unitP()}`) : '',
     cell('Time', +l.min ? fmtMin(+l.min) : '–'), ...(s.kind === 'mobility' ? [] : [cell('Avg HR', l.hr || '–'), cell('Effort', l.rpe ? `${l.rpe}/10` : '–')])].join('');
   if (str) {
     const dk = ymd(dateOf(w, s.day));
     let reps = 0;
     for (const e of s.ex) if (!EX[e.id].type) { const r = target(e, D, dk, w.ph?.deload).r; for (let i = 0; i < e.sets; i++) if (!(+s.log?.ex?.[e.k]?.sets?.[i]?.r > 0)) reps += r; }
-    return cell('Sets left', setsTotal(s) - setsLogged(s)) + cell('Reps left', reps) + (live ? cell('Time', '', 'bar-time') + clock('Clock') : cell('Planned', fmtMin(s.min)));
+    return cell('Sets left', setsTotal(s) - setsLogged(s)) + cell('Reps left', reps) + clock;
   }
-  if (s.kind === 'mobility') {
-    const it = s.secs.flatMap((x, i) => x.it.map((_, j) => ui.ticks[`${s.id}:${i}:${j}`]));
-    return cell('Drills left', it.filter(x => !x).length) + cell('Planned', fmtMin(s.min)) + (live ? clock('Elapsed') : '');
-  }
+  if (s.kind === 'mobility') return cell('Drills', s.secs.flatMap(x => x.it).length) + cell('Planned', fmtMin(s.min)) + clock;
   const z = s.zone.match(/\{z(\d)\}/), goal = z ? zoneTxt(+z[1]).slice(1, -1) : (s.zone.match(/RPE [\d–]+/) || [cap(s.int)])[0];
   return (s.kind === 'swim' ? cell('Distance', `${num(s.dist)} ${unitP()}`) : '') + cell('Planned', fmtMin(s.min))
-    + (goal.endsWith(' bpm') ? cell('Target bpm', goal.slice(0, -4)) : cell('Target', goal)) + (live ? clock('Elapsed') : '');
+    + (goal.endsWith(' bpm') ? cell('Target bpm', goal.slice(0, -4)) : cell('Target', goal)) + clock;
 }
 function tickBar() {
   const id = routeId(), el = $('#bar-clock'); if (!id || !el) return;
   const s = findS(id)[1]; if (!s) return;
-  const c = s.clock, sec = Math.max(0, (Date.now() - (c?.at || s.started)) / 1000), rest = c?.rest;
+  // A workout opened on another day still gets a running timer, kept in memory so browsing changes nothing
+  const live = isLive(s), c = live ? s.clock : null, at = c?.at || (live ? s.started : (ui.peek[id] = ui.peek[id] || Date.now()));
+  const sec = Math.max(0, (Date.now() - at) / 1000), rest = c?.rest;
   el.querySelector('b').textContent = sec >= 3600 ? `${Math.floor(sec / 3600)}:${pad(Math.floor(sec / 60) % 60)}:${pad(Math.floor(sec % 60))}` : clockTxt(sec);
   if (s.kind === 'strength') {
-    el.querySelector('small').textContent = !c ? 'Warm-up' : c.next ? 'Next move' : rest ? `Rest ${clockTxt(rest)}` : 'Since last set';
+    el.querySelector('small').textContent = c?.next ? 'Next move' : rest ? `Rest ${clockTxt(rest)}` : 'Timer';
     el.classList.toggle('over', !!rest && sec >= rest);
     if (rest && sec >= rest && sec < rest + 2 && ui.buzzed !== c.at) { ui.buzzed = c.at; try { navigator.vibrate?.(300); } catch (er) { } }
-    const t = $('#bar-time b'); if (t) t.textContent = fmtMin(Math.floor((Date.now() - s.started) / 60000));
   }
 }
 setInterval(tickBar, 250);
@@ -584,23 +593,22 @@ const go = hash => { if (location.hash === '#' + hash) render(); else location.h
 
 // ---------- actions ----------
 function setStatus(id, status) { const [w, s] = findS(id); s.status = status; if (status === 'planned') { delete s.started; delete s.first; delete s.clock; } commit(w); refreshFrom(curKey()); render(); }
+// Copies whatever is in the log form onto the session. Runs on every keystroke, so leaving mid-workout loses nothing.
 function readLog(s) {
-  const v = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
-  const l = s.log || {}, p = ui.pick[s.id] || {};
-  if (document.getElementById('lg-min')) l.min = +v('lg-min') || null;
-  if (document.getElementById('lg-hr')) { l.hr = +v('lg-hr') || null; }
-  if (document.getElementById('lg-dist')) l.dist = +v('lg-dist') || null;
-  if (p.rpe) l.rpe = p.rpe; if (p.feel) l.feel = p.feel;
-  if (document.getElementById('lg-notes')) l.notes = v('lg-notes');
-  l.at = l.at || Date.now();
-  s.log = l; delete ui.pick[s.id];
+  const l = s.log || {}, num = (id, f) => { const e = document.getElementById(id); if (e) l[f] = +e.value.trim() || null; };
+  num('lg-min', 'min'); num('lg-hr', 'hr'); num('lg-dist', 'dist');
+  const n = document.getElementById('lg-notes'); if (n) l.notes = n.value.trim();
+  s.log = l;
+}
+function saveDraft() {
+  const [w, s] = routeId() ? findS(routeId()) : [];
+  if (s) { readLog(s); commit(w); statusBar(); }
 }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2600); }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) { if (e.target.id === 'modal') { ui.modal = null; renderModal(); } return; }
   const a = b.dataset.a, id = b.dataset.id;
-  if (a === 'tick') { if (e.target.matches('input')) { ui.ticks[b.dataset.k] = b.checked; statusBar(); } return; }
   e.preventDefault();
   if (a === 'wk') { const d = +b.dataset.d; ui.wk = d ? ymd(addDays(parseYmd(ui.wk || curKey()), 7 * d)) : curKey(); render(d < 0 ? 'left' : 'right'); }
   else if (a === 'mo') { const n = new Date(), [y, m] = (ui.month || `${n.getFullYear()}-${n.getMonth() + 1}`).split('-').map(Number), d = +b.dataset.d, x = d ? new Date(y, m - 1 + d, 1) : n; ui.month = `${x.getFullYear()}-${pad(x.getMonth() + 1)}`; render(d < 0 ? 'left' : 'right'); }
@@ -610,8 +618,8 @@ document.addEventListener('click', e => {
   else if (a === 'logopen') { ui.logOpen[id] = true; render(); document.getElementById('log')?.scrollIntoView({ block: 'start' }); }
   else if (a === 'skip') setStatus(id, 'skipped');
   else if (a === 'undo') setStatus(id, 'planned');
-  else if (a === 'complete') { const [w, s] = findS(id); readLog(s); s.status = b.dataset.m === '1' ? 'modified' : 'done'; commit(w); refreshFrom(curKey()); toast('Saved. Nice work.'); go('today'); }
-  else if (a === 'pick') { (ui.pick[id] = ui.pick[id] || {})[b.dataset.f] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }
+  else if (a === 'complete') { const [w, s] = findS(id); readLog(s); s.log.at = s.log.at || Date.now(); s.status = b.dataset.m === '1' ? 'modified' : 'done'; commit(w); refreshFrom(curKey()); toast('Saved. Nice work.'); go('today'); }
+  else if (a === 'pick') { const [w, s] = findS(id); s.log = s.log || {}; s.log[b.dataset.f] = +b.dataset.v; commit(w); statusBar(); b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }
   else if (a === 'ease') { const [w, s] = findS(id); s.orig = s.orig || JSON.parse(JSON.stringify({ ...s, orig: undefined })); Object.assign(s, easier(s, ctxOf(w, D), D), { custom: true }); commit(w); render(); toast('Eased for today'); }
   else if (a === 'restore') {
     const [w, s] = findS(id); if (!s.orig) return;
@@ -649,11 +657,19 @@ document.addEventListener('click', e => {
     if (a === 'deload-undo') delete D.overrides[k]; else D.overrides[k] = a === 'deload-now' ? 'deload' : 'normal';
     touch('core'); refreshFrom(k); render(); toast(a === 'deload-now' ? 'This week is now a deload' : 'Updated');
   }
-  else if (a === 'clock-reset') { const [w, s] = findS(id); if (s.clock) s.clock.at = Date.now(); else s.started = Date.now(); commit(w); tickBar(); }
+  else if (a === 'clock-reset') { const [w, s] = findS(id); 
+    if (!isLive(s)) ui.peek[id] = Date.now();
+    else {
+      if (s.kind === 'strength') s.clock = { at: Date.now(), rest: s.ex.find(e => Array.from({ length: e.sets }, (_, i) => i).some(i => !(+s.log?.ex?.[e.k]?.sets?.[i]?.r > 0)))?.rest ?? null };
+      else s.started = Date.now();
+      commit(w);
+    }
+    tickBar();
+  }
   else if (a === 'useclock') {
     // Count at most 10 min either side of the logged sets, in case the page was open long before or after
     const s = findS(id)[1], end = s.clock?.at || s.first;
-    $('#lg-min').value = Math.max(1, Math.round((Math.min(Date.now(), end + 6e5) - Math.max(s.started, s.first - 6e5)) / 60000));
+    $('#lg-min').value = Math.max(1, Math.round((Math.min(Date.now(), end + 6e5) - Math.max(s.started, s.first - 6e5)) / 60000)); saveDraft();
   }
   else if (a === 'exswap') {
     const [w, s] = findS(id), e = s.ex.find(x => x.k === b.dataset.k);
@@ -696,8 +712,12 @@ function saveSet(sid, k, i) {
   }
   commit(w); statusBar();
 }
-// Reps save as they are typed, so the rest clock restarts by itself the moment a set is entered
-document.addEventListener('input', e => { const p = e.target.dataset.set?.split('|'); if (p?.[3] === 'r') saveSet(p[0], p[1], +p[2]); });
+// Everything saves as it is typed: phones do not always report a finished field when you leave the page.
+// Typing reps also restarts the rest timer.
+document.addEventListener('input', e => {
+  const p = e.target.dataset.set?.split('|');
+  if (p) saveSet(p[0], p[1], +p[2]); else if (e.target.id?.startsWith('lg-')) saveDraft();
+});
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.set) { const [sid, k, i] = el.dataset.set.split('|'); saveSet(sid, k, +i); }
