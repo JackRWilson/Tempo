@@ -1,7 +1,7 @@
 /* Offline support: the app works with no signal (e.g. in the gym or at the pool).
    Files come from the network when it answers quickly and from the cache otherwise.
    Bump VERSION if you need to force-clear old caches. */
-const VERSION = 'tempo-v5';
+const VERSION = 'tempo-v6';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/library.js', 'js/engine.js', 'js/store.js', 'js/ui.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {

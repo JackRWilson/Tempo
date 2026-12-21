@@ -230,17 +230,17 @@ function strMin(ex) {
   return Math.round(t / 5) * 5;
 }
 function strengthSession(tpl, c, D) {
-  const t = STR[tpl];
+  const t = STR[tpl], more = !c.deload && trend('strength', c.key, D) < 0 ? 30 : 0;
   const ex = t.slots.map((s, i) => {
     const sub = D.exSubs[`${c.block}:${s.k}`];
     const id = sub || s.pool[Math.floor((c.block - 1 + (i % 2)) / 2) % s.pool.length];
-    return { k: s.k, id, sets: c.deload ? Math.max(1, s.sets - 1) : s.sets, lo: s.lo, hi: s.hi, rest: s.rest, rir: c.deload ? '3–4' : s.rir, ss: s.ss || '' };
+    return { k: s.k, id, sets: c.deload ? Math.max(1, s.sets - 1) : s.sets, lo: s.lo, hi: s.hi, rest: s.rest + more, rir: c.deload ? '3–4' : s.rir, ss: s.ss || '' };
   });
   const sets = ex.reduce((a, e) => a + e.sets, 0);
   return { kind: 'strength', tpl, title: t.title, purpose: t.purpose, int: tpl === 'C' || c.deload ? 'moderate' : 'hard',
-    zone: c.deload ? 'Deload: same weights, fewer sets, 3–4 reps in reserve' : `Leave ${tpl === 'C' ? '3' : '1–2'} reps in reserve`, min: strMin(ex), ex, eq: 'Dumbbells, barbell, cables, machines (see each exercise)',
+    zone: c.deload ? 'Deload: same weights, fewer sets, 3–4 reps in reserve' : `Leave ${tpl === 'C' ? '3' : '1–2'} reps in reserve`, min: strMin(ex), ex, adj: more ? 'Longer rests: recent strength sessions were harder than planned.' : '', eq: 'Dumbbells, barbell, cables, machines (see each exercise)',
     secs: [{ n: 'Warm-up', it: ['5 min easy cardio', tpl === 'A' ? 'Band pull-aparts and arm circles, 2 × 15' : '10 bodyweight squats, 10 glute bridges, 10 leg swings each side', 'One or two light ramp-up sets of the first exercise'] }],
-    tips: ['Log weight, reps and RIR for every set. Your next target is calculated from it.', 'Tick "form or recovery was off" if needed and the weight will hold.'], alt: 'Short on time: do the first four exercises only.' };
+    tips: ['Log weight, reps and RIR for every set. Your next target is calculated from it.', 'Tick "form felt off" if needed and the weight will hold.'], alt: 'Short on time: do the first four exercises only.' };
 }
 
 // ---------- week template ----------
@@ -255,13 +255,20 @@ const PLAN = [
 ];
 const LABELS = { 'str-a': 'Upper-body strength', 'str-b': 'Lower-body strength', 'str-c': 'Athletic full-body' };
 
+// est is the generic time estimate; min is that estimate scaled to how long you actually take.
 function build(cat, c, D) {
-  if (cat === 'strA') return { ...strengthSession('A', c, D), cat };
-  if (cat === 'strB') return { ...strengthSession('B', c, D), cat };
-  if (cat === 'strC') return { ...strengthSession('C', c, D), cat };
-  return { ...B[cat](c), cat };
+  let b;
+  if (cat.startsWith('str')) b = strengthSession(cat.slice(3), c, D);
+  else {
+    const kind = kindOf(cat), a = adapt(kind, c, D), raw = B[cat](c);
+    b = a === c ? raw : B[cat](a);
+    b.adj = JSON.stringify([b.min, b.secs]) === JSON.stringify([raw.min, raw.secs]) ? '' : adjText(kind, a.lvl);
+  }
+  const est = b.min, by = b.kind === 'strength' ? 5 : 1;
+  const min = b.kind === 'bike' || b.kind === 'run' ? est : Math.max(by, Math.round(est * timeFactor(b, c.key, D) / by) * by);
+  return { ...b, est, min, cat };
 }
-const ctxOf = (w, D) => ({ ...w.ph });
+const ctxOf = (w, D) => ({ ...w.ph, key: w.key });
 const thirdRunOn = (c, D) => +D.settings.runsPerWeek !== 2;
 
 function generateWeek(key, D) {
@@ -271,8 +278,10 @@ function generateWeek(key, D) {
   const c = ctxOf(w, D);
   PLAN.forEach((day, di) => day.forEach(([slot, f, flag], ord) => {
     if (flag === 'third' && !thirdRunOn(c, D)) return;
-    const cat = typeof f === 'function' ? f(c) : f;
-    w.sessions.push({ id: `${key}-${slot}`, slot, day: di, ord, ...build(cat, c, D), optional: flag === 'opt', status: 'planned', log: null });
+    const cat0 = typeof f === 'function' ? f(c) : f, kind = kindOf(cat0), a = adapt(kind, c, D);
+    const cat = typeof f === 'function' ? f(a) : f, body = build(cat, c, D);
+    if (cat !== cat0) body.adj = adjText(kind, a.lvl);
+    w.sessions.push({ id: `${key}-${slot}`, slot, day: di, ord, ...body, optional: flag === 'opt', status: 'planned', log: null });
   }));
   return w;
 }
@@ -287,9 +296,73 @@ function refreshPlanned(w, D) {
   for (const f of fresh.sessions) {
     if (out.some(s => s.id === f.id)) continue;
     const old = byId[f.id];
-    out.push(old && old.moved ? { ...f, day: old.day, ord: old.ord } : f);
+    if (old?.started) Object.assign(f, { started: old.started, first: old.first, clock: old.clock });
+    out.push(old && old.moved ? { ...f, day: old.day, ord: old.ord, moved: true } : f);
   }
   w.sessions = out;
+}
+
+// ---------- learning from logs ----------
+const kindOf = cat => ({ str: 'strength', mob: 'mobility', alt: 'bike' })[cat.slice(0, 3)] || cat.split('-')[0];
+const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+// Finished sessions with a log, oldest first
+function logged(D, f, upTo) {
+  const out = [];
+  for (const w of Object.values(D.weeks)) for (const s of w.sessions) {
+    if ((s.status !== 'done' && s.status !== 'modified') || !s.log || !f(s)) continue;
+    const date = ymd(addDays(parseYmd(w.key), s.day));
+    if (date <= upTo) out.push({ s, date, deload: !!w.ph?.deload });
+  }
+  return out.sort((a, b) => a.date < b.date ? -1 : 1);
+}
+const weekEnd = key => ymd(addDays(parseYmd(key), 6));
+const okHR = h => +h >= 40 && +h <= 230;
+
+// How hard a session was compared with what it should have been: above 0 harder, below 0 easier, null = nothing to go on.
+function strain(s, D, date) {
+  const l = s.log; if (!l) return null;
+  let v = 0, n = 0;
+  if (+l.rpe) { const d = +l.rpe - { easy: 3, moderate: 6, hard: 8 }[s.int]; n++; v += d >= 3 ? 2 : d >= 2 ? 1 : d <= -2 ? -1 : 0; }
+  if (+l.feel) { n++; v += { 1: 1, 2: 0.5, 5: -0.5 }[l.feel] || 0; }
+  if (okHR(l.hr)) {
+    n++;
+    const max = +D.settings.maxHR, rest = +D.settings.restHR || 0;
+    // easy cardio should stay under the top of Zone 2; everything is also compared with your own recent average
+    const over = max && s.int === 'easy' && s.kind !== 'strength' && +l.hr > rest + (max - rest) * 0.7 + 5;
+    const prev = logged(D, x => x !== s && x.kind === s.kind && x.int === s.int && x.tpl === s.tpl && okHR(x.log.hr), date).slice(-6).map(x => +x.s.log.hr);
+    const diff = prev.length >= 2 ? +l.hr - mean(prev) : 0;
+    v += over || diff >= 8 ? 1 : diff <= -8 ? -0.5 : 0;
+  }
+  if ((s.kind === 'bike' || s.kind === 'run') && +l.min && +l.min < s.min * 0.75) { n++; v += 1; }
+  return n ? v : null;
+}
+// -1 ease off, 0 as planned, +1 step up. Uses the last three sessions of a sport from the past four weeks.
+function trend(kind, key, D) {
+  const end = [todayKey(), weekEnd(key)].sort()[0], from = ymd(addDays(parseYmd(end), -28));
+  const v = logged(D, s => s.kind === kind, end).filter(x => x.date >= from && !x.deload).map(x => strain(x.s, D, x.date)).filter(x => x != null).slice(-3);
+  if (v.length < 2) return 0;
+  const a = mean(v);
+  return a >= 1 ? -1 : a <= -0.75 ? 1 : 0;
+}
+// Shift a sport one step along its weekly progression; easing below the first step uses the deload version.
+function adapt(kind, c, D) {
+  const lvl = c.deload || kind === 'strength' || kind === 'mobility' ? 0 : trend(kind, c.key, D);
+  return lvl ? { ...c, lvl, bw: Math.max(1, c.bw + lvl), deload: c.bw + lvl < 1 } : c;
+}
+const adjText = (kind, lvl) => lvl < 0 ? `Eased: recent ${kind} sessions were harder than planned.` : `Stepped up: recent ${kind} sessions were easier than planned.`;
+// Your actual time divided by the estimate, averaged over the last four similar sessions
+function timeFactor(b, key, D) {
+  const all = logged(D, s => s.kind === b.kind && +s.log.min > 0, weekEnd(key)), same = all.filter(x => x.s.tpl === b.tpl);
+  const r = (same.length ? same : all).slice(-4).map(({ s }) => {
+    let est = s.est || s.min;
+    if (s.kind === 'swim' && +s.log.dist) est *= +s.log.dist / s.dist;
+    if (s.kind === 'strength') {
+      const n = Object.values(s.log.ex || {}).reduce((a, e) => a + (e.sets || []).filter(x => +x?.r > 0).length, 0), all = s.ex.reduce((a, e) => a + e.sets, 0);
+      if (n && n < all) est = 8 + (est - 8) * n / all;
+    }
+    return Math.max(0.6, Math.min(1.6, +s.log.min / est));
+  });
+  return r.length ? mean(r) : 1;
 }
 
 // ---------- strength history & targets ----------
@@ -303,7 +376,7 @@ function history(exId, D, beforeKey) {
     for (const [k, e] of Object.entries(s.log.ex)) {
       if (e.id !== exId) continue;
       const sets = (e.sets || []).filter(x => x && +x.r > 0);
-      if (sets.length) out.push({ date, sets, poor: !!e.poor, deload: !!w.ph?.deload, tr: e.tr, sid: s.id });
+      if (sets.length) out.push({ date, sets, poor: !!e.poor, deload: !!w.ph?.deload, tr: e.tr, sid: s.id, ses: s });
     }
   }
   return out.sort((a, b) => a.date < b.date ? -1 : 1);
@@ -312,17 +385,25 @@ function target(e, D, dateKey, deload) {
   const kg = D.settings.wunit === 'kg', inc = lbToUnit(EX[e.id].inc, kg);
   const h = history(e.id, D, dateKey).filter(x => !x.deload);
   const last = h[h.length - 1];
-  if (!last) return { w: null, r: e.lo, note: `New exercise: choose a weight you can lift for ${e.lo} reps with ${e.rir} reps in reserve.` };
+  if (!last) return { w: null, r: e.lo, note: '' };
   const w = Math.max(...last.sets.map(s => +s.w || 0));
   const work = last.sets.filter(s => (+s.w || 0) === w);
   const minR = Math.min(...work.map(s => +s.r));
   const tr = last.tr || e.lo;
   const gapWeeks = (parseYmd(dateKey) - parseYmd(last.date)) / 6048e5;
+  const goal = e.rir.split('–').map(Number), rirs = work.filter(s => s.rir != null && s.rir !== '').map(s => parseInt(s.rir, 10));
+  const empty = rirs.length && Math.min(...rirs) === 0 && goal[0] >= 1;             // hit failure when reps should have been left
+  const spare = rirs.length && mean(rirs) >= Math.min(4, goal[goal.length - 1] + 2); // far too easy
+  const u = kg ? 'kg' : 'lb';
   let t;
   if (gapWeeks > 6) t = { w, r: clampI(minR - 2, e.lo, e.hi), note: `Returning exercise: based on ${fmtShort(last.date)} (${w || 'BW'} × ${minR}).` };
   else if (last.poor) t = { w, r: tr, note: 'Held: form or recovery was flagged last time.' };
+  else if (minR >= tr && strain(last.ses, D, last.date) >= 1) t = { w, r: tr, note: 'Held: last session was harder than planned.' };
+  else if (minR >= tr && empty) t = { w, r: tr, note: 'Held: no reps left in reserve last time.' };
   else if (minR >= e.hi && work.length >= Math.min(e.sets, last.sets.length)) t = inc ? { w: w + inc, r: e.lo, note: `Hit ${e.hi} reps on every set: +${inc} ${kg ? 'kg' : 'lb'}, back to ${e.lo} reps.` } : { w, r: e.hi, note: 'Top of the range: add load or slow the tempo.' };
+  else if (minR >= tr && spare && inc) t = { w: w + inc, r: tr, note: `Plenty in reserve last time: +${inc} ${u}.` };
   else if (minR >= tr) t = { w, r: Math.min(tr + 2, e.hi), note: `Hit ${tr} last time: aim for ${Math.min(tr + 2, e.hi)} reps.` };
+  else if (minR < e.lo && inc && (w > inc || w < 0) && !(rirs.length && Math.min(...rirs) > goal[0])) t = { w: w - inc, r: e.lo, note: `Only ${minR} reps last time: -${inc} ${u}.` };
   else t = { w, r: tr, note: `Repeat: last time ${minR} reps on the hardest set.` };
   if (deload) t = { w: t.w, r: e.lo, note: 'Deload: same weight, fewer sets, stop well short of failure.' };
   t.last = last;
@@ -372,9 +453,9 @@ function volume(w) {
 // Easier version for low-readiness days.
 function easier(s, c, D) {
   if (s.kind === 'strength') return { ...s, ex: s.ex.map(e => ({ ...e, sets: Math.max(1, e.sets - 1), rir: '3–4' })), int: 'moderate', zone: 'Easier day: one less set each, 3–4 reps in reserve', mod: 'easier' };
-  if (s.kind === 'swim') return { ...B['swim-tech']({ ...c, deload: true }), cat: 'swim-tech', title: 'Easy swim (eased)', mod: 'easier' };
-  if (s.kind === 'bike') return { ...B['bike-z2']({ ...c, deload: true }), cat: 'bike-z2', min: Math.max(30, Math.round(s.min * 0.7)), title: 'Easy ride (eased)', mod: 'easier' };
-  if (s.kind === 'run') { const k = s.cat === 'run-brick' ? 'run-brick' : 'run-easy'; return { ...B[k]({ ...c, deload: true }), cat: k, title: (k === 'run-brick' ? 'Brick run' : 'Easy run') + ' (eased)', mod: 'easier' }; }
+  if (s.kind === 'swim') return { ...build('swim-tech', { ...c, deload: true }, D), title: 'Easy swim (eased)', mod: 'easier' };
+  if (s.kind === 'bike') return { ...B['bike-z2']({ ...c, deload: true }), cat: 'bike-z2', adj: '', min: Math.max(30, Math.round(s.min * 0.7)), title: 'Easy ride (eased)', mod: 'easier' };
+  if (s.kind === 'run') { const k = s.cat === 'run-brick' ? 'run-brick' : 'run-easy'; return { ...B[k]({ ...c, deload: true }), cat: k, adj: '', title: (k === 'run-brick' ? 'Brick run' : 'Easy run') + ' (eased)', mod: 'easier' }; }
   return s;
 }
 const SUBS = {

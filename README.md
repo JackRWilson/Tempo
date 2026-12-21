@@ -2,6 +2,12 @@
 
 A mobile-friendly hybrid training planner for swimming, cycling, running, strength and mobility. It generates a continuous weekly plan: workouts rotate, strength uses double progression, and every fourth week is a deload.
 
+What you log changes what comes next:
+
+- **Strength:** reps and RIR (reps in reserve) set the next weight. A very hard session holds it, and a run of hard sessions lengthens rests.
+- **Swim, bike, run:** when recent sessions feel harder or easier than planned (effort, body feel, average heart rate, cutting a ride or run short), upcoming ones move down or up a step.
+- **Time:** the time you enter scales the estimates for future strength, swim and mobility sessions.
+
 It's a static site with no build step and no backend, so it runs on GitHub Pages as-is.
 
 ## Your data stays on your device
