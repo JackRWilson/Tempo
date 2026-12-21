@@ -8,14 +8,15 @@ What you log changes what comes next:
 - **Swim, bike, run:** when recent sessions feel harder or easier than planned (effort, body feel, average heart rate, cutting a ride or run short), upcoming ones move down or up a step.
 - **Time:** the time you enter scales the estimates for future strength, swim and mobility sessions.
 
-It's a static site with no build step and no backend, so it runs on GitHub Pages as-is.
+It's a static site with no build step, so it runs on GitHub Pages as-is.
 
-## Your data stays on your device
+## Your data
 
-Everything is saved in the browser's `localStorage` on the device that opened the app. Each person who opens the link gets their own separate plan and history, and nothing is uploaded anywhere. This also means:
+Everything is saved in the browser's `localStorage` on the device that opened the app. Each person who opens the link gets their own separate plan and history, and nothing is uploaded unless you sign in.
 
-- Your phone and your laptop each keep separate data. To move data between them, use **Settings → Copy backup** on one and **Restore from backup** on the other.
-- Clearing site data in the browser deletes your plan. Copy a backup now and then.
+**Signing in is optional** (Settings → Sign in with Google). It keeps one plan in step across your devices, and in the [Life Dashboard](https://github.com/JackRWilson/Life-Dashboard). Tempo still works offline and syncs when it's back. Workouts logged on two devices at once are both kept; if both changed the same workout, the newer change wins. Only you can read your data.
+
+Without signing in, your phone and laptop keep separate plans, and clearing site data deletes them. **Settings → Copy backup** and **Restore from backup** move a plan by hand.
 
 ## Install on a phone
 
@@ -42,6 +43,10 @@ Open `index.html` directly, or serve the folder (offline mode needs `http://loca
 python -m http.server 8000
 ```
 
+## Accounts (one-time setup)
+
+Sync uses the same Supabase project as Tally and the Life Dashboard. It needs the `app_data` table from `supabase/migrations` in the Life-Dashboard repo, and Tempo's address under **Authentication → URL Configuration → Redirect URLs** in Supabase. The key in `js/sync.js` is the publishable one, which is meant to be public; row-level security protects the data.
+
 ## Files
 
 | Path | What it is |
@@ -51,8 +56,11 @@ python -m http.server 8000
 | `js/version.js` | App version |
 | `js/library.js` | Exercise library, strength templates, mobility routines, swim drills |
 | `js/engine.js` | Plan generation, deloads, strength targets, schedule checks, volume |
-| `js/store.js` | Local storage |
+| `js/store.js` | Local storage and merging two copies of a plan |
+| `js/sync.js` | Optional sign-in and sync |
 | `js/ui.js` | Views and interactions |
+| `vendor/supabase.js` | Sign-in and database library, downloaded only by people who sign in |
+| `test/` | Merge tests: `node --test` |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installable app and offline support |
 
 Installed copies pick up new deploys automatically whenever they're online. If a phone ever seems stuck on an old version, bump the version in `js/version.js` (also shown at the bottom of Settings).

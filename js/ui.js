@@ -19,7 +19,7 @@ try { ui.mode = localStorage.getItem('tempo.planMode') || 'week'; } catch (e) { 
 // ---------- data helpers ----------
 const curKey = () => weekKeyOf(new Date());
 const getWeek = key => D.weeks[key] || generateWeek(key, D);
-const commit = w => { w.act = w.act || w.key === curKey(); D.weeks[w.key] = w; touch(w.key); };
+const commit = w => { w.act = w.act || w.key === curKey(); saveWeek(w); };
 const findS = id => { const w = getWeek(id.slice(0, 10)); return w ? [w, w.sessions.find(s => s.id === id)] : [null, null]; };
 const daySess = (w, d) => w.sessions.filter(s => s.day === d).sort((a, b) => a.ord - b.ord);
 const dateOf = (w, d) => addDays(parseYmd(w.key), d);
@@ -49,7 +49,7 @@ function ensureCurrent() {
   if (w && w.act) return w;
   if (w) refreshPlanned(w, D); else w = generateWeek(key, D);
   w.act = true;
-  commit(w);
+  D.weeks[key] = w; saveDerived();
   return w;
 }
 function refreshFrom(key) {
@@ -59,8 +59,8 @@ function refreshFrom(key) {
       if (!w.sessions.some(s => s.status !== 'planned' || s.log)) delete D.weeks[w.key]; else w.ph = null;
     } else if (w.key >= key) refreshPlanned(w, D);
     else w.ph = phaseFor(w.key, D);
-    touch(w.key);
   }
+  saveDerived();
 }
 
 // ---------- small components ----------
@@ -82,7 +82,8 @@ const dayTotal = (w, d) => w.sessions.filter(x => x.day === d && x.status !== 's
 function setupCard() {
   const st = D.settings;
   return `<section class="panel setup"><h2>Set up your plan</h2>
-    <p class="muted">Your plan and logs are saved only in this browser, so each person who opens Tempo gets their own. You can change these later in Settings.</p>
+    <p class="muted">Your plan and logs are saved in this browser, so each person who opens Tempo gets their own. You can change these later in Settings.</p>
+    ${Sync.state.status === 'off' ? `<p class="muted">${Sync.state.hosted ? 'Already using Tempo on another device? Sign in from the dashboard\'s Settings, and sign in there too.' : 'Already using Tempo on another device? <button class="lnk" data-a="signin">Sign in with Google</button>'}</p>` : `<p class="muted" id="sync-x">${syncText()}</p>`}
     <div class="row">
       <label class="fld"><span>Weights</span><select id="pf-wunit"><option value="lb" ${st.wunit === 'lb' ? 'selected' : ''}>Pounds (lb)</option><option value="kg" ${st.wunit === 'kg' ? 'selected' : ''}>Kilograms (kg)</option></select></label>
       <label class="fld"><span>Pool</span><select id="pf-punit"><option value="m" ${st.punit === 'm' ? 'selected' : ''}>Metres</option><option value="yd" ${st.punit === 'yd' ? 'selected' : ''}>Yards</option></select></label>
@@ -436,12 +437,20 @@ function viewPrefs() {
       <p class="muted sm">Changes rebuild planned sessions from this week on. Completed sessions never change.</p>
     </section>
     <section class="panel"><h2>Your data</h2>
-      <p class="muted">Everything is stored only in this browser on this device${storageOk ? '' : ' (storage is currently blocked, so changes will not be kept)'}. Anyone else who opens Tempo gets their own separate plan. To move to another device, copy a backup here and restore it there.</p>
-      <div class="acts"><button class="btn ghost" data-a="export">Copy backup</button><button class="btn ghost" data-a="import-open">Restore from backup</button><button class="btn ghost danger" data-a="reset">Reset everything</button></div>
+      <p class="muted" id="sync-x">${syncText()}</p>
+      ${storageOk ? '' : '<p class="note warn">Storage is currently blocked in this browser, so changes will not be kept.</p>'}
+      <div class="acts">${Sync.state.hosted ? '' : Sync.state.email ? '<button class="btn ghost" data-a="signout">Sign out</button>' : '<button class="btn" data-a="signin">Sign in with Google</button>'}<button class="btn ghost" data-a="export">Copy backup</button><button class="btn ghost" data-a="import-open">Restore from backup</button><button class="btn ghost danger" data-a="reset">Reset everything</button></div>
       <div id="data-x"></div>
     </section>
     <p class="muted sm mono">Tempo version ${esc(APP_VERSION)}</p>
   </div>`;
+}
+
+function syncText() {
+  const s = Sync.state;
+  if (s.status === 'off') return `Everything is stored only in this browser on this device. ${s.hosted ? 'Sign in from the dashboard\'s Settings' : 'Sign in'} to have the same plan on all your devices.`;
+  const last = { busy: 'Syncing…', ok: 'Everything is saved.', offline: 'You are offline. Changes will sync when you are back.', error: `Sync is not working right now. Your changes are safe on this device.${s.error ? ` (${esc(s.error)})` : ''}` }[s.status];
+  return `Signed in as ${esc(s.email)}. Your plan is the same on every device where you sign in. ${last}`;
 }
 
 // ---------- swap: best-fit options ----------
@@ -497,7 +506,7 @@ function renderModal() {
       <div class="list">${opts.map(k => { const b = build(k, c, D); return `<button class="srow g-${b.kind}" data-a="subpick" data-v="${k}">${ico(b.kind)}<span class="sx"><b>${esc(b.title)}</b><small>${meta(b)}</small></span></button>`; }).join('')}</div>
       <div class="acts"><button class="btn ghost" data-a="close">Cancel</button></div>`;
   } else if (m.type === 'reset') {
-    html = `<h2>Reset everything?</h2><p>This deletes every week, log and setting in this browser. Copy a backup first if you might want it.</p><div class="acts"><button class="btn danger" data-a="reset-yes">Delete all data</button><button class="btn ghost" data-a="close">Cancel</button></div>`;
+    html = `<h2>Reset everything?</h2><p>${`This deletes every week, log and setting ${Sync.state.email ? 'on all your signed-in devices' : 'in this browser'}.`} Copy a backup first if you might want it.</p><div class="acts"><button class="btn danger" data-a="reset-yes">Delete all data</button><button class="btn ghost" data-a="close">Cancel</button></div>`;
   }
   box.innerHTML = `<div class="sheet ${box.hidden ? 'in-open' : ''}" role="dialog" aria-modal="true">${html}</div>`;
   box.hidden = false; document.body.classList.add('lock');
@@ -685,11 +694,13 @@ document.addEventListener('click', e => {
   }
   else if (a === 'import-open') { $('#data-x').innerHTML = `<label class="fld"><span>Paste a backup</span><textarea id="imp" rows="4"></textarea></label><button class="btn" data-a="import">Restore</button>`; }
   else if (a === 'import') {
-    try { const d = JSON.parse($('#imp').value); if (!d.settings || !d.weeks) throw 0; const base = defaults(); D = { ...base, ...d, settings: { ...base.settings, ...d.settings, setup: true } }; migrate(); touch('core'); toast('Restored'); render(); }
+    try { const d = JSON.parse($('#imp').value); if (!d.settings || !d.weeks) throw 0; const base = defaults(); replaceAll({ ...base, ...d, settings: { ...base.settings, ...d.settings, setup: true } }); migrate(); touch('core'); toast('Restored'); render(); }
     catch (er) { toast('That does not look like a backup from Tempo'); }
   }
+  else if (a === 'signin') { toast('Opening Google…'); Sync.signIn().catch(() => toast('Could not reach Google. Check your connection.')); }
+  else if (a === 'signout') Sync.signOut().then(() => { render(); toast('Signed out. Your plan stays on this device.'); }, () => toast('Could not sign out. Try again.'));
   else if (a === 'reset') { ui.modal = { type: 'reset' }; renderModal(); }
-  else if (a === 'reset-yes') { D = defaults(); touch('core'); ui.modal = null; ui.wk = null; go('today'); toast('All data reset'); }
+  else if (a === 'reset-yes') { replaceAll(defaults()); ui.modal = null; ui.wk = null; go('today'); toast('All data reset'); }
 });
 
 function saveSet(sid, k, i) {
@@ -746,6 +757,25 @@ function migrate() {
 }
 migrate();
 render();
+
+// ---------- sync ----------
+// New data from another device is drawn once you are not in the middle of something
+let stale = false;
+const typing = () => { const el = document.activeElement; return !!el && main.contains(el) && el.matches('input,select,textarea'); };
+function redraw() {
+  if (ui.modal || typing()) { stale = true; return; }
+  stale = false;
+  const at = main.scrollTop; render(); main.scrollTop = at;
+}
+setInterval(() => { if (stale) redraw(); }, 1000);
+let wasEmail = '';
+const statusWatchers = new Set();
+Sync.start(() => {
+  const el = $('#sync-x'); if (el) el.innerHTML = syncText();
+  if (Sync.state.email !== wasEmail) { wasEmail = Sync.state.email; redraw(); }
+  statusWatchers.forEach(f => f());
+}, () => { if (phaseFor(curKey(), D)) refreshFrom(curKey()); redraw(); });
+
 // iOS can leave the page shifted after the keyboard closes or the app comes back from the background.
 // The page itself never scrolls (only #main does), so putting it back at 0,0 is always right.
 const settle = () => { if (!document.hidden) { scrollTo(0, 0); tickBar(); } };
@@ -754,5 +784,40 @@ addEventListener('pageshow', settle);
 document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches('input,select,textarea')) settle(); }, 50));
 let shownDay = todayKey();
 setInterval(() => { if (todayKey() !== shownDay) { shownDay = todayKey(); render(); } }, 60000);
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
+if (!window.TEMPO_HOSTED && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
+
+// ---------- for the Life Dashboard ----------
+// Tempo runs inside the dashboard, which reads and ticks workouts through this. Nothing here is used by Tempo itself.
+const plain = t => String(t).replace(/\{z(\d)\}/g, (_, n) => zoneTxt(+n)).replace(/\{u\}/g, unitP());
+function steps(w, s) {
+  if (s.kind !== 'strength') return s.secs.map(x => ({ name: x.n, detail: plain(x.it[0]) }));
+  return s.ex.map(e => {
+    const t = target(e, D, ymd(dateOf(w, s.day)), w.ph?.deload);
+    return { name: EX[e.id].n, detail: `${e.sets} × ${t.r}${EX[e.id].type === 'time' ? ' s' : EX[e.id].type === 'carry' ? ` ${unitP()}` : ''}${t.w ? ` at ${t.w} ${unitW()}` : ''}` };
+  });
+}
+window.TempoApp = {
+  sync: Sync.state,
+  check: Sync.run,
+  isSetUp: () => D.settings.setup,
+  onChange(fn) { onSave.add(fn); statusWatchers.add(fn); },
+  // The sessions of a day, in order. Skipped ones are left out.
+  on(date) {
+    const day = parseYmd(date), k = weekKeyOf(day);
+    if (!phaseFor(k, D)) return [];
+    const w = k < curKey() ? D.weeks[k] : getWeek(k);
+    return !w ? [] : daySess(w, dayIdx(day)).filter(s => s.status !== 'skipped').map(s => ({
+      id: s.id, kind: s.kind, title: s.title, done: isDone(s), optional: !!s.optional,
+      minutes: (isDone(s) && +s.log?.min) || s.min, amount: amount(s), steps: steps(w, s),
+    }));
+  },
+  setDone(id, done) {
+    const [w, s] = findS(id);
+    if (!s || isDone(s) === done) return;
+    if (done) { s.log = s.log || {}; s.log.at = s.log.at || Date.now(); s.status = 'done'; commit(w); refreshFrom(curKey()); redraw(); return; }
+    // Unticking a workout that was only ticked leaves nothing behind
+    if (s.log && Object.keys(s.log).every(k => k === 'at' || s.log[k] == null)) s.log = null;
+    setStatus(id, 'planned');
+  },
+};
 }

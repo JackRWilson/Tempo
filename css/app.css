@@ -1,16 +1,13 @@
 /* Tempo: VS Code-inspired theme. Dark+ by default, Light+ when the device is in light mode.
    Sport colours follow the editor's syntax palette. */
-:root{color-scheme:dark;
-  --bg:#1e1e1e;--side:#252526;--panel:#252526;--soft:#2d2d2d;--hover:#2a2d2e;--line:#3c3c3c;
-  --ink:#d4d4d4;--strong:#ffffff;--mut:#9d9d9d;--input:#3c3c3c;
-  --accent:#007acc;--btn:#0e639c;--btn-h:#1177bb;--on:#ffffff;--ok:#89d185;--warn:#cca700;--bar:#333333;--status:#2b2b2b;--status-ink:#a8a8a8;
-  --swim:#569cd6;--bike:#dcdcaa;--run:#ce9178;--strength:#c586c0;--mobility:#4ec9b0;
-  --mono:'JetBrains Mono',Consolas,'Courier New',monospace;--ui:'Segoe UI',system-ui,-apple-system,sans-serif}
-@media(prefers-color-scheme:light){:root{color-scheme:light;
-  --bg:#ffffff;--side:#f3f3f3;--panel:#f8f8f8;--soft:#ececec;--hover:#e8e8e8;--line:#e0e0e0;
-  --ink:#3b3b3b;--strong:#1f1f1f;--mut:#6e6e6e;--input:#ffffff;
-  --btn:#005fb8;--btn-h:#0258a8;--ok:#388a34;--warn:#bf8803;--bar:#2c2c2c;--status:#e4e4e4;--status-ink:#555555;
-  --swim:#0070c1;--bike:#795e26;--run:#a31515;--strength:#af00db;--mobility:#267f99}}
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#1e1e1e);--side:light-dark(#f3f3f3,#252526);--panel:light-dark(#f8f8f8,#252526);--soft:light-dark(#ececec,#2d2d2d);
+  --hover:light-dark(#e8e8e8,#2a2d2e);--line:light-dark(#e0e0e0,#3c3c3c);--ink:light-dark(#3b3b3b,#d4d4d4);--strong:light-dark(#1f1f1f,#ffffff);
+  --mut:light-dark(#6e6e6e,#9d9d9d);--input:light-dark(#ffffff,#3c3c3c);--accent:#007acc;--btn:light-dark(#005fb8,#0e639c);--btn-h:light-dark(#0258a8,#1177bb);--on:#ffffff;
+  --ok:light-dark(#388a34,#89d185);--warn:light-dark(#bf8803,#cca700);--bar:light-dark(#2c2c2c,#333333);--status:light-dark(#e4e4e4,#2b2b2b);
+  --status-ink:light-dark(#555555,#a8a8a8);--swim:light-dark(#0070c1,#569cd6);--bike:light-dark(#795e26,#dcdcaa);--run:light-dark(#a31515,#ce9178);
+  --strength:light-dark(#af00db,#c586c0);--mobility:light-dark(#267f99,#4ec9b0);--mono:'JetBrains Mono',Consolas,'Courier New',monospace;
+  --ui:'Segoe UI',system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box;min-width:0}
 /* The page is a fixed-height shell: only #main scrolls, and the bars are normal rows under it.
    Nothing is position:fixed to the scrolling page, so iOS cannot leave the bars stranded. */
