@@ -419,7 +419,7 @@ function viewPrefs() {
   const st = D.settings;
   const opt = (v, cur, label) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${label}</option>`;
   return `<div class="wrap pad narrow">${crumb('Settings')}<h1>Settings</h1>
-    <section class="panel"><h2>Units and heart rate</h2>
+    ${Sync.state.hosted ? '' : `<section class="panel"><h2>Units and heart rate</h2>
       <div class="row">
         <label class="fld"><span>Weights</span><select id="pf-wunit">${opt('lb', st.wunit, 'Pounds (lb)')}${opt('kg', st.wunit, 'Kilograms (kg)')}</select></label>
         <label class="fld"><span>Pool</span><select id="pf-punit">${opt('m', st.punit, 'Metres')}${opt('yd', st.punit, 'Yards')}</select></label>
@@ -435,7 +435,7 @@ function viewPrefs() {
         <label class="fld"><span>Runs per week</span><select id="pf-runsPerWeek">${opt(3, st.runsPerWeek, '3 (easy, workout, brick)')}${opt(2, st.runsPerWeek, '2 (easy, brick)')}</select></label>
       </div>
       <p class="muted sm">Changes rebuild planned sessions from this week on. Completed sessions never change.</p>
-    </section>
+    </section>`}
     <section class="panel"><h2>Your data</h2>
       <p class="muted" id="sync-x">${syncText()}</p>
       ${storageOk ? '' : '<p class="note warn">Storage is currently blocked in this browser, so changes will not be kept.</p>'}
@@ -735,15 +735,17 @@ document.addEventListener('change', e => {
   else if (el.dataset.poor) { const [sid, k] = el.dataset.poor.split('|'), [w, s] = findS(sid), ex = s.ex.find(x => x.k === k); s.log = s.log || { ex: {} }; s.log.ex = s.log.ex || {}; const le = s.log.ex[k] = s.log.ex[k] || { id: ex.id, sets: [] }; le.poor = el.checked; commit(w); }
   else if (el.id === 'lift-pick') { ui.lift = el.value; render(); }
   else if (el.id?.startsWith('pf-')) {
-    const f = el.id.slice(3), st = D.settings;
-    let v = el.value;
-    if (f === 'start') { if (!v) return; v = weekKeyOf(parseYmd(v)); }
-    if (f === 'deloadEvery' || f === 'runsPerWeek') v = +v;
-    st[f] = v; touch('core');
-    if (['start', 'deloadEvery', 'runsPerWeek'].includes(f)) refreshFrom(curKey());
-    if (D.settings.setup) { render(); toast('Saved'); }
+    if (setSetting(el.id.slice(3), el.value) && D.settings.setup) { render(); toast('Saved'); }
   }
 });
+
+function setSetting(f, v) {
+  if (f === 'start') { if (!v) return false; v = weekKeyOf(parseYmd(v)); }
+  if (f === 'deloadEvery' || f === 'runsPerWeek') v = +v;
+  D.settings[f] = v; touch('core');
+  if (['start', 'deloadEvery', 'runsPerWeek'].includes(f)) refreshFrom(curKey());
+  return true;
+}
 
 // ---------- boot ----------
 // v1: run/walk levels. v2: easy bike on Thursday. v3: plans do not learn from logs. Rebuild planned sessions from this week on.
@@ -796,6 +798,12 @@ function steps(w, s) {
     return { name: EX[e.id].n, detail: `${e.sets} × ${t.r}${EX[e.id].type === 'time' ? ' s' : EX[e.id].type === 'carry' ? ` ${unitP()}` : ''}${t.w ? ` at ${t.w} ${unitW()}` : ''}` };
   });
 }
+// Inside the dashboard, its settings page has Tempo's options too.
+if (window.TEMPO_HOSTED?.openSettings) document.addEventListener('click', e => {
+  if (!e.target.closest?.('a[href="#prefs"]')) return;
+  e.preventDefault(); e.stopPropagation();
+  window.TEMPO_HOSTED.openSettings();
+}, true);
 window.TempoApp = {
   sync: Sync.state,
   check: Sync.run,
@@ -812,6 +820,8 @@ window.TempoApp = {
       minutes: (isDone(s) && +s.log?.min) || s.min, amount: amount(s), steps: steps(w, s),
     }));
   },
+  settings: () => ({ ...D.settings }),
+  setSetting(f, v) { if (setSetting(f, v)) redraw(); },
   setDone(id, done) {
     const [w, s] = findS(id);
     if (!s || isDone(s) === done) return;
