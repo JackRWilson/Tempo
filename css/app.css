@@ -285,8 +285,8 @@ main{container-type:inline-size}
 @container (min-width:880px){
   .wrap{max-width:1400px}
   .today .cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:16px;align-items:start}
-  .today .peek,.today .glance{display:grid}
-  .today .glance{display:block}
+  .today .peek{display:grid}
+  .mc .ev{justify-content:flex-start}.mc .ev i{display:block}.wi b{display:block}
   .today .tmrw{margin-top:0;padding-top:0;border-top:0}
   .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
   .top .kpis{margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
