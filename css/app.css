@@ -322,3 +322,7 @@ main{container-type:inline-size}
   .wi em{grid-column:auto}
   .goals{grid-template-columns:minmax(0,1fr)}
 }
+/* Today's workouts show their steps on every screen, and keep them once done, under what was logged */
+.today .col-main .peek{display:grid}
+.did{margin:8px 0 0;font-size:14px;font-weight:600;color:var(--ok)}
+.st-done .peek,.st-modified .peek{opacity:.7}

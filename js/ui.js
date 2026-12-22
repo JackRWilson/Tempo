@@ -119,11 +119,13 @@ function tcard(w, s, dk, swap) {
       <div class="acts tacts">${swap && !isDone(s) ? `<button class="btn ghost sm" data-a="fit" data-id="${s.id}">Swap with another day</button>` : ''}<a class="btn ghost sm sq gear" href="#day-${dk}" aria-label="Options for ${esc(s.title)}" title="Options">${GEAR}</a></div>
     </article>`;
 }
-// The first few steps of a workout, on screens with room for them
+// The first few steps of a workout, and once it's done what was logged (by hand or from a watch)
 function peek(w, s) {
-  if (isDone(s) || s.status === 'skipped') return '';
-  const st = steps(w, s);
-  return `<ol class="peek">${st.slice(0, 6).map(x => `<li><b>${esc(x.name)}</b> <span>${esc(x.detail)}</span></li>`).join('')}${st.length > 6 ? `<li class="more">and ${st.length - 6} more</li>` : ''}</ol>`;
+  if (s.status === 'skipped') return '';
+  const st = steps(w, s), l = s.log || {};
+  const did = !isDone(s) ? [] : [+l.min ? fmtMin(+l.min) : '', okHR(l.hr) ? `${Math.round(+l.hr)} bpm avg` : '',
+    s.kind === 'swim' && +l.dist ? `${num(+l.dist)} ${unitP()}` : '', +l.rpe ? `effort ${l.rpe}/10` : ''].filter(Boolean);
+  return `${did.length ? `<p class="did">Logged · ${did.join(' · ')}</p>` : ''}<ol class="peek">${st.slice(0, 6).map(x => `<li><b>${esc(x.name)}</b> <span>${esc(x.detail)}</span></li>`).join('')}${st.length > 6 ? `<li class="more">and ${st.length - 6} more</li>` : ''}</ol>`;
 }
 // This week along the bottom: each day's workouts, and how far along each sport is
 function weekGlance(w) {
