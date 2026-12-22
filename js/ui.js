@@ -873,7 +873,7 @@ if (!window.TEMPO_HOSTED && 'serviceWorker' in navigator && (location.protocol =
 
 // ---------- for the Life Dashboard ----------
 // Tempo runs inside the dashboard, which reads and ticks workouts through this. Nothing here is used by Tempo itself.
-const plain = t => String(t).replace(/\{z(\d)\}/g, (_, n) => zoneTxt(+n)).replace(/\{u\}/g, unitP());
+function plain(t) { return String(t).replace(/\{z(\d)\}/g, (_, n) => zoneTxt(+n)).replace(/\{u\}/g, unitP()); }
 function steps(w, s) {
   if (s.kind !== 'strength') return s.secs.map(x => ({ name: x.n, detail: plain(x.it[0]) }));
   return s.ex.map(e => {
