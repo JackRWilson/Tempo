@@ -252,3 +252,36 @@ figure{margin:0}
 .pd b{font-family:var(--mono);font-weight:500}
 .toast{position:fixed;z-index:50;right:12px;top:calc(12px + env(safe-area-inset-top));background:var(--side);border:1px solid var(--line);border-left:3px solid var(--accent);color:var(--ink);padding:10px 14px;border-radius:3px;box-shadow:0 4px 16px rgba(0,0,0,.35);font-size:14px}
 .toast[hidden]{display:none}
+
+/* Wide screens (laid out by the width of the page, so it also works beside another app's sidebar) */
+main{container-type:inline-size}
+.today .peek,.today .glance{display:none}
+.peek{margin:10px 0 2px;padding:0 0 0 18px;font-size:14px;color:var(--mut);display:grid;gap:3px}
+.peek b{color:var(--strong);font-weight:600}.peek .more{list-style:none;margin-left:-18px}
+.wkdots{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 10px}
+.wd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border-radius:6px;text-decoration:none;color:var(--mut);background:var(--soft);min-height:62px}
+.wd.now{outline:2px solid var(--accent);outline-offset:-2px}
+.wd small{font:11px var(--mono)}.wd em{font:10px var(--mono);font-style:normal;opacity:.7}
+.wd i{width:10px;height:10px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}
+.wd i.on{background:currentColor}.wd i.miss{opacity:.35}
+.mix{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;margin:8px 0}
+.mix .i-easy{background:var(--ok,#3a9d5d)}.mix .i-moderate{background:var(--bike)}.mix .i-hard{background:var(--run)}
+.stats.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pbs{list-style:none;margin:6px 0 0;padding:0}
+.pbs li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)}
+.pbs li:last-child{border-bottom:0}.pbs b{color:var(--strong)}.pbs small{color:var(--mut);font:12px var(--mono)}
+@container (min-width:880px){
+  .wrap{max-width:1400px}
+  .today .cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:16px;align-items:start}
+  .today .peek,.today .glance{display:grid}
+  .today .glance{display:block}
+  .today .tmrw{margin-top:0;padding-top:0;border-top:0}
+  .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+  .top .kpis{margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .top .kpis div{justify-content:center;min-height:82px}
+  .top>.panel{margin:0}
+}
+@container (min-width:1150px){
+  .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .days{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

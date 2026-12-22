@@ -99,17 +99,39 @@ function viewToday() {
   if (!w) return `<div class="wrap pad narrow">${head}<h1>Starts ${fmtDate(parseYmd(D.settings.start), { month: 'long', day: 'numeric' })}</h1><p class="muted">Change the start week in <a href="#prefs">Settings</a>.</p></div>`;
   const di = dayIdx(new Date()), ss = daySess(w, di);
   const allDone = ss.length && ss.every(s => isDone(s) || s.status === 'skipped');
-  return `<div class="wrap pad narrow">${head}
+  return `<div class="wrap pad today">${head}
     <h1>${!ss.length ? 'Rest day' : allDone ? 'Done for today' : 'Today'}</h1>
+    <div class="cols"><div class="col-main">
     <p class="muted">${esc(phaseLabel(w.ph))}${ss.length ? ` · ${fmtMin(dayTotal(w, di))} total` : ''}</p>
     ${!ss.length ? '<p class="panel">Nothing scheduled. Easy walk, stretch, sleep well.</p>' : ss.map(s => `
     <article class="panel tcard g-${s.kind} st-${s.status}">
       <a class="cover" href="#w-${s.id}" aria-label="Open ${esc(s.title)}"></a>
       <div class="th">${ico(s.kind, 'lg')}<div><h2>${esc(s.title)}</h2><small>${meta(s)}</small></div>${chip(s)}</div>
+      ${peek(w, s)}
       <div class="acts tacts">${!isDone(s) ? `<button class="btn ghost sm" data-a="fit" data-id="${s.id}">Swap with another day</button>` : ''}<a class="btn ghost sm sq gear" href="#day-${todayKey()}" aria-label="Options for ${esc(s.title)}" title="Options"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></div>
     </article>`).join('')}
+    </div><div class="col-side">
     ${tomorrow()}
+    ${weekGlance(w)}
+    </div></div>
   </div>`;
+}
+// The first few steps of a workout, on screens with room for them
+function peek(w, s) {
+  if (isDone(s) || s.status === 'skipped') return '';
+  const st = steps(w, s);
+  return `<ol class="peek">${st.slice(0, 4).map(x => `<li><b>${esc(x.name)}</b> <span>${esc(x.detail)}</span></li>`).join('')}${st.length > 4 ? `<li class="more">and ${st.length - 4} more</li>` : ''}</ol>`;
+}
+// This week, day by day, and how far along each sport is
+function weekGlance(w) {
+  const tk = todayKey();
+  return `<section class="panel glance"><h2><a href="#plan">This week</a></h2>
+    <div class="wkdots">${DAYS.map((dn, i) => {
+      const dk = ymd(dateOf(w, i)), ss = daySess(w, i).filter(x => x.status !== 'skipped' && !(x.optional && x.kind === 'mobility'));
+      return `<a class="wd ${dk === tk ? 'now' : ''}" href="#day-${dk}" title="${esc(dn)}"><small>${esc(dn.slice(0, 3))}</small>${ss.length ? ss.map(x => `<i class="c-${x.kind} ${isDone(x) ? 'on' : dk < tk ? 'miss' : ''}"></i>`).join('') : '<em>Rest</em>'}</a>`;
+    }).join('')}</div>
+    ${KINDS.map(k => { const g = weekGoal(w, k); return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(g.did)} of ${num(g.plan)} ${UNIT(k)}</span><div class="bar"><i style="width:${Math.min(100, g.did / g.plan * 100)}%"></i></div></div>` : ''; }).join('')}
+  </section>`;
 }
 // Compact preview of tomorrow's sessions (may fall in next week)
 function tomorrow() {
@@ -303,6 +325,8 @@ function drawCharts() {
 const chartObserver = new ResizeObserver(() => drawCharts());
 chartObserver.observe(main);
 
+function easeSession(id) { const [w, s] = findS(id); if (!s || s.mod === 'easier' || s.kind === 'mobility') return false; s.orig = s.orig || JSON.parse(JSON.stringify({ ...s, orig: undefined })); Object.assign(s, easier(s, ctxOf(w, D), D), { custom: true }); commit(w); return true; }
+
 // ---------- Progress ----------
 const NW = 12;
 function weekKeysBack(n) {
@@ -364,6 +388,80 @@ function sportCard(w, kind, keys, k4) {
     ${extra}
   </section>`;
 }
+// Effort for a session: its logged RPE, or what its intensity usually means
+const RPE_OF = { easy: 3, moderate: 5, hard: 7 };
+const loadOf = s => mins(s) * (+s.log?.rpe || RPE_OF[s.int] || 4);
+const counts = s => s.status !== 'skipped' && !(s.optional && s.kind === 'mobility');
+// Share of planned sessions (up to today) that were done, per week
+function completion(k) {
+  const ss = sessionsIn([k]).filter(x => x.s.status === 'skipped' || counts(x.s));
+  return ss.length ? ss.filter(x => isDone(x.s)).length / ss.length : null;
+}
+function datedDone(days) {
+  const tk = todayKey(), from = ymd(addDays(new Date(), -days + 1)), out = [];
+  for (const w of Object.values(D.weeks)) for (const s of w.sessions) { const dk = ymd(dateOf(w, s.day)); if (isDone(s) && dk >= from && dk <= tk) out.push(s); }
+  return out;
+}
+function analysis(keys) {
+  const labels = keys.map(fmtShort), cur = curKey();
+  const comp = keys.map(completion);
+  // Weeks in a row at 80% or more, counting back from last week (and this one, once it gets there)
+  let streak = 0;
+  for (const k of [...keys].reverse()) { const c = comp[keys.indexOf(k)]; if (k === cur && (c == null || c < 0.8)) continue; if (c != null && c >= 0.8) streak++; else break; }
+  const loadW = keys.map(k => D.weeks[k] ? Math.round(doneIn(k).reduce((a, x) => a + loadOf(x.s), 0)) : null);
+  const acute = datedDone(7).reduce((a, s) => a + loadOf(s), 0), chronic = datedDone(28).reduce((a, s) => a + loadOf(s), 0) / 4;
+  const ratio = chronic > 0 ? acute / chronic : null;
+  const advice = ratio == null ? 'Log a few weeks of training to see this.' : ratio < 0.8 ? 'Lighter than usual. Fine for a deload; otherwise there is room to build.' : ratio <= 1.3 ? 'In the sweet spot: enough to improve, not so much that injury risk climbs.' : ratio <= 1.5 ? 'Building fast. Keep the easy sessions easy and sleep well.' : 'A spike. Consider easing a session or two this week.';
+  const mix = { easy: 0, moderate: 0, hard: 0 };
+  for (const s of datedDone(28)) mix[s.int in mix ? s.int : 'moderate'] += mins(s);
+  const tot = mix.easy + mix.moderate + mix.hard, pc = v => tot ? Math.round(v / tot * 100) : 0;
+  // Bests across every logged week
+  const best = { run: null, bike: null, swim: null };
+  const lifts = {};
+  for (const w of Object.values(D.weeks)) for (const s of w.sessions) {
+    if (!isDone(s)) continue;
+    const dk = ymd(dateOf(w, s.day));
+    if (s.kind === 'run' || s.kind === 'bike') { const m = mins(s); if (!best[s.kind] || m > best[s.kind].v) best[s.kind] = { v: m, dk }; }
+    if (s.kind === 'swim') { const d = +s.log?.dist || s.dist; if (!best.swim || d > best.swim.v) best.swim = { v: d, dk }; }
+    if (s.log?.ex) for (const e of Object.values(s.log.ex)) for (const z of e.sets || []) { const v = (+z?.w || 0) * (1 + (+z?.r || 0) / 30); if (EX[e.id] && +z?.w && (!lifts[e.id] || v > lifts[e.id].v)) lifts[e.id] = { v, dk, w: z.w, r: z.r }; }
+  }
+  const topLifts = Object.entries(lifts).sort((a, b) => b[1].v - a[1].v).slice(0, 3);
+  const pb = [
+    ['Longest run', best.run && fmtMin(best.run.v), best.run],
+    ['Longest ride', best.bike && fmtMin(best.bike.v), best.bike],
+    ['Farthest swim', best.swim && `${num(best.swim.v)} ${unitP()}`, best.swim],
+    ...topLifts.map(([id, l]) => [EX[id].n, `${esc(l.w)} ${unitW()} × ${esc(l.r)}`, l]),
+  ];
+  return `
+      <section class="panel">
+        <h2>Consistency</h2>
+        <div class="stats">
+          <div><small>Streak</small><b>${streak} week${streak === 1 ? '' : 's'}</b><span>at 80% or more</span></div>
+          <div><small>Last 4 weeks</small><b>${(v => v == null ? '–' : `${Math.round(v * 100)}%`)(avg(comp.slice(-4).filter(v => v != null)))}</b><span>of sessions done</span></div>
+        </div>
+        ${chart([{ name: 'Done', vals: comp.map(v => v == null ? null : Math.round(v * 100)), tip: v => `${v}% done` }], labels, { min: 0, max: 100, fmt: v => `${Math.round(v)}%`, label: 'Share of sessions done per week', h: 130 })}
+      </section>
+      <section class="panel">
+        <h2>Training load</h2>
+        <div class="stats">
+          <div><small>Last 7 days</small><b>${num(acute)}</b><span>minutes × effort</span></div>
+          <div><small>Compared with your 4-week average</small><b>${ratio == null ? '–' : ratio.toFixed(2)}</b><span>${ratio == null ? '' : ratio < 0.8 ? 'Low' : ratio <= 1.3 ? 'Sweet spot' : ratio <= 1.5 ? 'High' : 'Spike'}</span></div>
+        </div>
+        <p class="muted sm">${advice}</p>
+        ${chart([{ name: 'Load', kind: 'run', vals: loadW, tip: v => `${num(v)} load` }], labels, { label: 'Training load per week', h: 130 })}
+      </section>
+      <section class="panel">
+        <h2>Intensity mix</h2>
+        <p class="muted">Last 4 weeks, by time</p>
+        ${tot ? `<div class="mix"><i class="i-easy" style="flex:${mix.easy}"></i><i class="i-moderate" style="flex:${mix.moderate}"></i><i class="i-hard" style="flex:${mix.hard}"></i></div>
+        <div class="stats three"><div><small>Easy</small><b>${pc(mix.easy)}%</b><span>${fmtMin(mix.easy)}</span></div><div><small>Moderate</small><b>${pc(mix.moderate)}%</b><span>${fmtMin(mix.moderate)}</span></div><div><small>Hard</small><b>${pc(mix.hard)}%</b><span>${fmtMin(mix.hard)}</span></div></div>
+        <p class="muted sm">${pc(mix.easy) >= 70 ? 'Mostly easy, as endurance training should be: about 80% easy builds the base that the hard days sharpen.' : 'Less easy time than usual for endurance training. About 80% easy lets the hard sessions count.'}</p>` : '<p class="muted">Finish some sessions to see this.</p>'}
+      </section>
+      <section class="panel">
+        <h2>Personal bests</h2>
+        ${pb.some(x => x[1]) ? `<ul class="pbs">${pb.filter(x => x[1]).map(([a, b, x]) => `<li><span>${esc(a)}</span><b>${b}</b><small>${fmtShort(x.dk)}</small></li>`).join('')}</ul>` : '<p class="muted">Your longest and heaviest sessions will show here.</p>'}
+      </section>`;
+}
 function viewProgress() {
   const w = ensureCurrent();
   ui.charts = [];
@@ -386,7 +484,7 @@ function viewProgress() {
     ${crumb('Progress')}
     <h1>This week</h1>
     <p class="muted">${fmtShort(w.key)} – ${fmtShort(weekEnd(w.key))} · ${esc(phaseLabel(w.ph))}</p>
-    <div class="kpis">
+    <div class="top"><div class="kpis">
       <div><small>Sessions</small><b>${done.length}<em>/${all.length}</em></b></div>
       <div><small>Hours</small><b>${hours.toFixed(1)}<em>/${hoursPlan.toFixed(1)}</em></b></div>
       <div><small>Avg effort</small><b>${rpe ? rpe.toFixed(1) : '–'}<em>${rpe ? ' RPE' : ''}</em></b></div>
@@ -395,12 +493,12 @@ function viewProgress() {
     <section class="panel">
       <h2>Done this week</h2>
       ${KINDS.map(k => { const g = weekGoal(w, k); return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(g.did)} of ${num(g.plan)} ${UNIT(k)}</span><div class="bar"><i style="width:${Math.min(100, g.did / g.plan * 100)}%"></i></div></div>` : ''; }).join('')}
-    </section>
+    </section></div>
     <section class="panel">
       <h2>Training hours per week</h2>
       ${chart(hoursBy, labels, { fmt: v => v.toFixed(1), label: 'Hours per sport per week', h: 190 })}
     </section>
-    <div class="grid">
+    <div class="grid">${analysis(keys)}
       <section class="panel">
         <h2>Recovery</h2>
         <p class="muted">${esc(phaseLabel(w.ph))}${!w.ph.deload && next ? ` · next deload week of ${fmtShort(next)}` : ''}</p>
@@ -629,7 +727,7 @@ document.addEventListener('click', e => {
   else if (a === 'undo') setStatus(id, 'planned');
   else if (a === 'complete') { const [w, s] = findS(id); readLog(s); s.log.at = s.log.at || Date.now(); s.status = b.dataset.m === '1' ? 'modified' : 'done'; commit(w); refreshFrom(curKey()); toast('Saved. Nice work.'); go('today'); }
   else if (a === 'pick') { const [w, s] = findS(id); s.log = s.log || {}; s.log[b.dataset.f] = +b.dataset.v; commit(w); statusBar(); b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }
-  else if (a === 'ease') { const [w, s] = findS(id); s.orig = s.orig || JSON.parse(JSON.stringify({ ...s, orig: undefined })); Object.assign(s, easier(s, ctxOf(w, D), D), { custom: true }); commit(w); render(); toast('Eased for today'); }
+  else if (a === 'ease') { easeSession(id); render(); toast('Eased for today'); }
   else if (a === 'restore') {
     const [w, s] = findS(id); if (!s.orig) return;
     const { day, ord, moved } = s, o = s.orig;
@@ -818,9 +916,12 @@ window.TempoApp = {
     return !w ? [] : daySess(w, dayIdx(day)).filter(s => s.status !== 'skipped').map(s => ({
       id: s.id, kind: s.kind, title: s.title, done: isDone(s), optional: !!s.optional,
       minutes: (isDone(s) && +s.log?.min) || s.min, amount: amount(s), steps: steps(w, s),
+      intensity: s.int, eased: s.mod === 'easier',
     }));
   },
   settings: () => ({ ...D.settings }),
+  // The easier version Tempo offers on low-energy days ("Make easier")
+  ease(id) { if (easeSession(id)) redraw(); },
   setSetting(f, v) { if (setSetting(f, v)) redraw(); },
   setDone(id, done) {
     const [w, s] = findS(id);
