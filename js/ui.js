@@ -13,8 +13,7 @@ const ICON = {
   mobility: '<circle cx="12" cy="4" r="2"/><path d="M3 9.5c3 1 6 1.5 9 1.5s6-.5 9-1.5M12 11v4l-4 6M12 15l4 6"/>',
 };
 const ico = (k, cls = '') => `<span class="ico c-${k} ${cls}" title="${KIND[k]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg></span>`;
-const ui = { wk: null, month: null, mode: 'week', modal: null, peek: {}, charts: [], lift: null, logOpen: {} };
-try { ui.mode = localStorage.getItem('tempo.planMode') || 'week'; } catch (e) { }
+const ui = { month: null, modal: null, peek: {}, charts: [], lift: null, logOpen: {} };
 
 // ---------- data helpers ----------
 const curKey = () => weekKeyOf(new Date());
@@ -103,18 +102,22 @@ function viewToday() {
     <h1>${!ss.length ? 'Rest day' : allDone ? 'Done for today' : 'Today'}</h1>
     <div class="cols"><div class="col-main">
     <p class="muted">${esc(phaseLabel(w.ph))}${ss.length ? ` · ${fmtMin(dayTotal(w, di))} total` : ''}</p>
-    ${!ss.length ? '<p class="panel">Nothing scheduled. Easy walk, stretch, sleep well.</p>' : ss.map(s => `
-    <article class="panel tcard g-${s.kind} st-${s.status}">
+    ${!ss.length ? '<p class="panel">Nothing scheduled. Easy walk, stretch, sleep well.</p>' : ss.map(s => tcard(w, s, todayKey(), true)).join('')}
+    </div><div class="col-side">
+    ${tomorrow()}
+    </div></div>
+    ${weekGlance(w)}
+  </div>`;
+}
+const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+// One workout as a card: what it is, its first steps, and what you can do with it
+function tcard(w, s, dk, swap) {
+  return `<article class="panel tcard g-${s.kind} st-${s.status}">
       <a class="cover" href="#w-${s.id}" aria-label="Open ${esc(s.title)}"></a>
       <div class="th">${ico(s.kind, 'lg')}<div><h2>${esc(s.title)}</h2><small>${meta(s)}</small></div>${chip(s)}</div>
       ${peek(w, s)}
-      <div class="acts tacts">${!isDone(s) ? `<button class="btn ghost sm" data-a="fit" data-id="${s.id}">Swap with another day</button>` : ''}<a class="btn ghost sm sq gear" href="#day-${todayKey()}" aria-label="Options for ${esc(s.title)}" title="Options"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></div>
-    </article>`).join('')}
-    </div><div class="col-side">
-    ${tomorrow()}
-    ${weekGlance(w)}
-    </div></div>
-  </div>`;
+      <div class="acts tacts">${swap && !isDone(s) ? `<button class="btn ghost sm" data-a="fit" data-id="${s.id}">Swap with another day</button>` : ''}<a class="btn ghost sm sq gear" href="#day-${dk}" aria-label="Options for ${esc(s.title)}" title="Options">${GEAR}</a></div>
+    </article>`;
 }
 // The first few steps of a workout, on screens with room for them
 function peek(w, s) {
@@ -122,66 +125,50 @@ function peek(w, s) {
   const st = steps(w, s);
   return `<ol class="peek">${st.slice(0, 4).map(x => `<li><b>${esc(x.name)}</b> <span>${esc(x.detail)}</span></li>`).join('')}${st.length > 4 ? `<li class="more">and ${st.length - 4} more</li>` : ''}</ol>`;
 }
-// This week, day by day, and how far along each sport is
+// This week along the bottom: each day's workouts, and how far along each sport is
 function weekGlance(w) {
   const tk = todayKey();
-  return `<section class="panel glance"><h2><a href="#plan">This week</a></h2>
-    <div class="wkdots">${DAYS.map((dn, i) => {
-      const dk = ymd(dateOf(w, i)), ss = daySess(w, i).filter(x => x.status !== 'skipped' && !(x.optional && x.kind === 'mobility'));
-      return `<a class="wd ${dk === tk ? 'now' : ''}" href="#day-${dk}" title="${esc(dn)}"><small>${esc(dn.slice(0, 3))}</small>${ss.length ? ss.map(x => `<i class="c-${x.kind} ${isDone(x) ? 'on' : dk < tk ? 'miss' : ''}"></i>`).join('') : '<em>Rest</em>'}</a>`;
+  return `<section class="panel glance"><h2><a href="#plan">This week</a> <small>${fmtDate(dateOf(w, 0), { month: 'short', day: 'numeric' })} to ${fmtDate(dateOf(w, 6), { month: 'short', day: 'numeric' })}</small></h2>
+    <div class="wkcols">${DAYS.map((dn, i) => {
+      const d = dateOf(w, i), dk = ymd(d), ss = daySess(w, i).filter(x => !(x.optional && x.kind === 'mobility' && !isDone(x)));
+      return `<a class="wc ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''}" href="#day-${dk}"><small>${esc(dn.slice(0, 3))} ${d.getDate()}</small>${ss.length ? ss.map(x => `<span class="wi g-${x.kind} st-${x.status} ${!isDone(x) && x.status !== 'skipped' && dk < tk ? 'miss' : ''}">${ico(x.kind, 'xs')}<b>${esc(x.title)}</b><em>${isDone(x) ? '✓' : x.status === 'skipped' ? 'Skipped' : esc(amount(x))}</em></span>`).join('') : '<em class="rest">Rest</em>'}</a>`;
     }).join('')}</div>
-    ${KINDS.map(k => { const g = weekGoal(w, k); return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(g.did)} of ${num(g.plan)} ${UNIT(k)}</span><div class="bar"><i style="width:${Math.min(100, g.did / g.plan * 100)}%"></i></div></div>` : ''; }).join('')}
+    <div class="goals">${KINDS.map(k => { const g = weekGoal(w, k); return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(g.did)} of ${num(g.plan)} ${UNIT(k)}</span><div class="bar"><i style="width:${Math.min(100, g.did / g.plan * 100)}%"></i></div></div>` : ''; }).join('')}</div>
   </section>`;
 }
-// Compact preview of tomorrow's sessions (may fall in next week)
+// Tomorrow's workouts, as full cards like today's (may fall in next week)
 function tomorrow() {
   const d = addDays(new Date(), 1), k = weekKeyOf(d);
   if (!phaseFor(k, D)) return '';
-  const tw = getWeek(k), ss = daySess(tw, dayIdx(d)).filter(s => s.status !== 'skipped');
-  return `<section class="tmrw"><h2><a href="#day-${ymd(d)}">Tomorrow</a> <small>${fmtDate(d, { weekday: 'long', month: 'short', day: 'numeric' })}${ss.length ? ` · ${fmtMin(dayTotal(tw, dayIdx(d)))}` : ''}</small></h2>
-    ${ss.length ? ss.map(srow).join('') : '<p class="muted">Rest day.</p>'}</section>`;
+  const tw = getWeek(k), dk = ymd(d), ss = daySess(tw, dayIdx(d)).filter(s => s.status !== 'skipped');
+  return `<section class="tmrw"><p class="muted"><a href="#day-${dk}"><b>Tomorrow</b></a> · ${fmtDate(d, { weekday: 'long', month: 'short', day: 'numeric' })}${ss.length ? ` · ${fmtMin(dayTotal(tw, dayIdx(d)))}` : ''}</p>
+    ${ss.length ? ss.map(s => tcard(tw, s, dk, false)).join('') : '<p class="panel">Rest day.</p>'}</section>`;
 }
 
 // ---------- Plan ----------
-function planToggle() {
-  return `<div class="tabs" role="tablist"><button role="tab" aria-selected="${ui.mode === 'week'}" data-a="mode" data-v="week">Week</button><button role="tab" aria-selected="${ui.mode === 'month'}" data-a="mode" data-v="month">Month</button></div>`;
-}
-function viewPlan() { return ui.mode === 'month' ? viewMonth() : viewWeek(); }
-function viewWeek() {
-  const key = ui.wk || curKey(), w = getWeek(key), cur = curKey();
-  const head = `<div class="wkbar"><button class="btn ghost sq" data-a="wk" data-d="-1" aria-label="Previous week">‹</button><div><b>Week of ${fmtDate(parseYmd(key), { month: 'short', day: 'numeric' })}</b><small>${w ? esc(phaseLabel(w.ph)) : 'Before your plan started'}</small></div><button class="btn ghost sq" data-a="wk" data-d="1" aria-label="Next week">›</button>${key !== cur ? '<button class="btn sm ghost" data-a="wk" data-d="0">Today</button>' : ''}</div>`;
-  if (!w) return `<div class="wrap pad">${crumb('Plan', 'Week')}${planToggle()}${head}<p class="muted">Your plan starts the week of ${fmtDate(parseYmd(D.settings.start), { month: 'long', day: 'numeric' })}.</p></div>`;
-  const warn = warnings(w), tk = todayKey(), v = volume(w);
-  return `<div class="wrap pad">${crumb('Plan', 'Week')}${planToggle()}${head}
-    ${warn.length ? `<details class="note warn"><summary>${warn.length} schedule note${warn.length > 1 ? 's' : ''}</summary><ul>${warn.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-    <div class="days">${DAYS.map((dn, i) => {
-      const dk = ymd(dateOf(w, i)), ss = daySess(w, i);
-      return `<section class="panel day ${dk === tk ? 'now' : ''}"><a class="dh" href="#day-${dk}"><b>${dn}</b><span>${fmtDate(dateOf(w, i), { month: 'short', day: 'numeric' })} · ${ss.length ? fmtMin(dayTotal(w, i)) : 'Rest'}</span><span class="go">›</span></a>${ss.map(srow).join('')}</section>`;
-    }).join('')}</div>
-    <p class="muted sm mono">Total: <span class="t-swim">${num(v.swim[1])} ${unitP()} swim</span> · <span class="t-bike">${fmtMin(v.bike[1])} bike</span> · <span class="t-run">${fmtMin(v.run[1])} run</span> · <span class="t-strength">${v.strength[1]} sets</span></p>
-  </div>`;
-}
-function viewMonth() {
+// One month, Sunday to Saturday, like a wall calendar. This week stands out; the rest are dimmed.
+function viewPlan() {
   const now = new Date(), m = ui.month || `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
   const [y, mo] = m.split('-').map(Number), first = new Date(y, mo - 1, 1), last = new Date(y, mo, 0);
-  const start = mondayOf(first), end = addDays(mondayOf(last), 6), tk = todayKey();
-  const weeks = [];
-  for (let d = start; d <= end; d = addDays(d, 7)) weeks.push(ymd(d));
-  const deloads = [];
-  const grid = weeks.map(k => {
-    const w = phaseFor(k, D) ? getWeek(k) : null;
-    if (w?.ph.deload) deloads.push(k);
-    return `<div class="mw ${w?.ph.deload ? 'deload' : ''}">${DAYS.map((_, i) => {
-      const d = addDays(parseYmd(k), i), dk = ymd(d), ss = w ? daySess(w, i).filter(s => !s.optional || isDone(s)) : [];
-      return `<a href="#day-${dk}" class="mc ${d.getMonth() !== mo - 1 ? 'out' : ''} ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''}" aria-label="${fmtDate(d)}: ${esc(ss.map(s => s.title).join(', ') || 'Rest')}"><b>${d.getDate()}</b><span>${ss.map(s => `<i class="${isDone(s) ? 'f' : s.status === 'skipped' ? 'x' : ''}">${ico(s.kind, 'xs')}</i>`).join('')}</span></a>`;
-    }).join('')}</div>`;
-  }).join('');
-  const thisMonth = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
-  return `<div class="wrap pad">${crumb('Plan', 'Month')}${planToggle()}
-    <div class="wkbar"><button class="btn ghost sq" data-a="mo" data-d="-1" aria-label="Previous month">‹</button><div><b>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</b><small>${deloads.length ? 'Deload: ' + deloads.map(k => 'week of ' + fmtShort(k)).join(', ') + ' (shaded)' : 'No deload this month'}</small></div><button class="btn ghost sq" data-a="mo" data-d="1" aria-label="Next month">›</button>${m !== thisMonth ? '<button class="btn sm ghost" data-a="mo" data-d="0">Today</button>' : ''}</div>
-    <div class="panel month"><div class="mh">${DAYS.map(d => `<span>${d.slice(0, 2)}</span>`).join('')}</div>${grid}</div>
+  const sun = d => addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -d.getDay());
+  const tk = todayKey(), thisRow = ymd(sun(now)), weeks = {}, deloads = new Set();
+  const weekOf = d => { const k = weekKeyOf(d); if (!(k in weeks)) weeks[k] = phaseFor(k, D) ? getWeek(k) : null; return weeks[k]; };
+  const rows = [];
+  for (let s = sun(first); s <= last; s = addDays(s, 7)) rows.push(s);
+  const grid = rows.map(s => `<div class="mw ${ymd(s) === thisRow ? 'cur' : ''}">${[0, 1, 2, 3, 4, 5, 6].map(i => {
+    const d = addDays(s, i), dk = ymd(d), w = weekOf(d), ss = w ? daySess(w, dayIdx(d)).filter(x => !x.optional || isDone(x)) : [];
+    if (w?.ph.deload) deloads.add(w.key);
+    return `<a href="#day-${dk}" class="mc ${d.getMonth() !== mo - 1 ? 'out' : ''} ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''} ${w?.ph.deload ? 'deload' : ''}" aria-label="${fmtDate(d)}: ${esc(ss.map(x => x.title).join(', ') || 'Rest')}"><b>${d.getDate()}</b>${ss.map(x => `<span class="ev g-${x.kind} ${isDone(x) ? 'f' : x.status === 'skipped' ? 'x' : ''}">${ico(x.kind, 'xs')}<i>${esc(x.title)}</i></span>`).join('')}</a>`;
+  }).join('')}</div>`).join('');
+  const cur = weekOf(now), warn = cur ? warnings(cur) : [], thisMonth = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  const v = cur && volume(cur);
+  return `<div class="wrap pad plan">${crumb('Plan', 'Month')}
+    <div class="wkbar"><button class="btn ghost sq" data-a="mo" data-d="-1" aria-label="Previous month">‹</button><div><b>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</b><small>${deloads.size ? 'Deload: ' + [...deloads].map(k => 'week of ' + fmtShort(k)).join(', ') + ' (shaded)' : 'No deload this month'}</small></div><button class="btn ghost sq" data-a="mo" data-d="1" aria-label="Next month">›</button>${m !== thisMonth ? '<button class="btn sm ghost" data-a="mo" data-d="0">This month</button>' : ''}</div>
+    ${warn.length ? `<details class="note warn"><summary>${warn.length} schedule note${warn.length > 1 ? 's' : ''} this week</summary><ul>${warn.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    <div class="panel month"><div class="mh">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<span>${d}</span>`).join('')}</div>${grid}</div>
+    ${v ? `<p class="muted sm mono">This week: <span class="t-swim">${num(v.swim[1])} ${unitP()} swim</span> · <span class="t-bike">${fmtMin(v.bike[1])} bike</span> · <span class="t-run">${fmtMin(v.run[1])} run</span> · <span class="t-strength">${v.strength[1]} sets</span></p>` : ''}
     <p class="legend">${KINDS.map(k => `<span>${ico(k, 'xs')}${KIND[k]}</span>`).join('')}</p>
-    <p class="muted sm">Dimmed icons are still to do. Future weeks adjust as you train.</p>
+    <p class="muted sm">Faded workouts are still to do. Future weeks adjust as you train.</p>
   </div>`;
 }
 
@@ -717,10 +704,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) { if (e.target.id === 'modal') { ui.modal = null; renderModal(); } return; }
   const a = b.dataset.a, id = b.dataset.id;
   e.preventDefault();
-  if (a === 'wk') { const d = +b.dataset.d; ui.wk = d ? ymd(addDays(parseYmd(ui.wk || curKey()), 7 * d)) : curKey(); render(d < 0 ? 'left' : 'right'); }
-  else if (a === 'mo') { const n = new Date(), [y, m] = (ui.month || `${n.getFullYear()}-${n.getMonth() + 1}`).split('-').map(Number), d = +b.dataset.d, x = d ? new Date(y, m - 1 + d, 1) : n; ui.month = `${x.getFullYear()}-${pad(x.getMonth() + 1)}`; render(d < 0 ? 'left' : 'right'); }
-  else if (a === 'mode') { ui.mode = b.dataset.v; try { localStorage.setItem('tempo.planMode', ui.mode); } catch (er) { } render(ui.mode === 'week' ? 'left' : 'right'); }
-  else if (a === 'plan-to') { ui.wk = b.dataset.k; location.hash = 'plan'; }
+  if (a === 'mo') { const n = new Date(), [y, m] = (ui.month || `${n.getFullYear()}-${n.getMonth() + 1}`).split('-').map(Number), d = +b.dataset.d, x = d ? new Date(y, m - 1 + d, 1) : n; ui.month = `${x.getFullYear()}-${pad(x.getMonth() + 1)}`; render(d < 0 ? 'left' : 'right'); }
+  else if (a === 'plan-to') { const d = parseYmd(b.dataset.k); ui.month = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; location.hash = 'plan'; }
   else if (a === 'setup-done') { D.settings.setup = true; touch('core'); render(); }
   else if (a === 'logopen') { ui.logOpen[id] = true; render(); document.getElementById('log')?.scrollIntoView({ block: 'start' }); }
   else if (a === 'skip') setStatus(id, 'skipped');
@@ -798,7 +783,7 @@ document.addEventListener('click', e => {
   else if (a === 'signin') { toast('Opening Google…'); Sync.signIn().catch(() => toast('Could not reach Google. Check your connection.')); }
   else if (a === 'signout') Sync.signOut().then(() => { render(); toast('Signed out. Your plan stays on this device.'); }, () => toast('Could not sign out. Try again.'));
   else if (a === 'reset') { ui.modal = { type: 'reset' }; renderModal(); }
-  else if (a === 'reset-yes') { replaceAll(defaults()); ui.modal = null; ui.wk = null; go('today'); toast('All data reset'); }
+  else if (a === 'reset-yes') { replaceAll(defaults()); ui.modal = null; ui.month = null; go('today'); toast('All data reset'); }
 });
 
 function saveSet(sid, k, i) {
