@@ -908,6 +908,17 @@ window.TempoApp = {
   // The easier version Tempo offers on low-energy days ("Make easier")
   ease(id) { if (easeSession(id)) redraw(); },
   setSetting(f, v) { if (setSetting(f, v)) redraw(); },
+  // A workout a watch recorded: ticks it off and fills in what its log is missing (time, heart rate, a swim's
+  // distance in pool units). What you typed yourself is kept. True if it was ticked off.
+  logDone(id, rec = {}) {
+    const [w, s] = findS(id);
+    if (!s || isDone(s)) return false;
+    const l = s.log = s.log || {}, put = (f, v) => { if (!(+l[f] > 0) && +v > 0) l[f] = Math.round(+v); };
+    put('min', rec.min); put('hr', rec.hr);
+    if (s.kind === 'swim' && +rec.meters > 0) put('dist', D.settings.punit === 'yd' ? rec.meters / 0.9144 : rec.meters);
+    l.at = l.at || Date.now(); s.status = 'done'; commit(w); refreshFrom(curKey()); redraw();
+    return true;
+  },
   setDone(id, done) {
     const [w, s] = findS(id);
     if (!s || isDone(s) === done) return;
