@@ -293,6 +293,19 @@ main{container-type:inline-size}
   .top .kpis div{justify-content:center;min-height:82px}
   .top>.panel{margin:0}
 }
+/* Today fills the screen: the workouts keep their size until there are too many, then their steps give way; this week takes the rest */
+@container (min-width:880px){
+  .today{display:flex;flex-direction:column;height:100%;min-height:560px;box-sizing:border-box}
+  .today .cols{flex:0 1 auto;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+  .today .col-main,.today .col-side,.today .tmrw{display:flex;flex-direction:column;gap:10px;min-height:0}
+  .today .col-main>p,.today .tmrw>p{margin:0}
+  .today .col-side>.tmrw{flex:1 1 auto}
+  .today .tcard{flex:0 1 auto;min-height:104px;display:flex;flex-direction:column;overflow:hidden;margin:0}
+  .today .tcard .peek{flex:0 1 auto;min-height:0;overflow:hidden;padding-bottom:6px;-webkit-mask-image:linear-gradient(#000 calc(100% - 6px),transparent);mask-image:linear-gradient(#000 calc(100% - 6px),transparent)}
+  .today .tcard .acts{margin-top:auto;padding-top:6px}
+  .today .glance{flex:1 0 auto;display:flex;flex-direction:column;margin:14px 0 0}
+  .today .wkcols{flex:1 1 auto}
+}
 @container (min-width:1150px){
   .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .days{grid-template-columns:repeat(4,minmax(0,1fr))}

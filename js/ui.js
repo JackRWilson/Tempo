@@ -123,7 +123,7 @@ function tcard(w, s, dk, swap) {
 function peek(w, s) {
   if (isDone(s) || s.status === 'skipped') return '';
   const st = steps(w, s);
-  return `<ol class="peek">${st.slice(0, 4).map(x => `<li><b>${esc(x.name)}</b> <span>${esc(x.detail)}</span></li>`).join('')}${st.length > 4 ? `<li class="more">and ${st.length - 4} more</li>` : ''}</ol>`;
+  return `<ol class="peek">${st.slice(0, 6).map(x => `<li><b>${esc(x.name)}</b> <span>${esc(x.detail)}</span></li>`).join('')}${st.length > 6 ? `<li class="more">and ${st.length - 6} more</li>` : ''}</ol>`;
 }
 // This week along the bottom: each day's workouts, and how far along each sport is
 function weekGlance(w) {
