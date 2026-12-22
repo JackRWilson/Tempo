@@ -275,7 +275,7 @@ main{container-type:inline-size}
 .wi em{grid-column:1/-1;font:11px var(--mono);font-style:normal;color:var(--mut)}
 .wi.st-done em,.wi.st-modified em{color:var(--ok)}
 .wi.miss,.wi.st-skipped{opacity:.45}
-.goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 18px}
+.goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 18px}
 .mix{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;margin:8px 0}
 .mix .i-easy{background:var(--ok,#3a9d5d)}.mix .i-moderate{background:var(--bike)}.mix .i-hard{background:var(--run)}
 .stats.three{grid-template-columns:repeat(3,minmax(0,1fr))}
