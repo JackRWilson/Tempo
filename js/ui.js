@@ -83,7 +83,7 @@ function setupCard() {
   const st = D.settings;
   return `<section class="panel setup"><h2>Set up your plan</h2>
     <p class="muted">Your plan and logs are saved in this browser, so each person who opens Tempo gets their own. You can change these later in Settings.</p>
-    ${Sync.state.status === 'off' ? `<p class="muted">${Sync.state.hosted ? 'Already using Tempo on another device? Sign in from the dashboard\'s Settings, and sign in there too.' : 'Already using Tempo on another device? <button class="lnk" data-a="signin">Sign in with Google</button>'}</p>` : `<p class="muted" id="sync-x">${syncText()}</p>`}
+    ${Sync.state.status === 'off' ? `<p class="muted">${Sync.state.hosted ? 'Already using Tempo on another device? Sign in from Orbit\'s Settings, and sign in there too.' : 'Already using Tempo on another device? <button class="lnk" data-a="signin">Sign in with Google</button>'}</p>` : `<p class="muted" id="sync-x">${syncText()}</p>`}
     <div class="row">
       <label class="fld"><span>Weights</span><select id="pf-wunit"><option value="lb" ${st.wunit === 'lb' ? 'selected' : ''}>Pounds (lb)</option><option value="kg" ${st.wunit === 'kg' ? 'selected' : ''}>Kilograms (kg)</option></select></label>
       <label class="fld"><span>Pool</span><select id="pf-punit"><option value="m" ${st.punit === 'm' ? 'selected' : ''}>Metres</option><option value="yd" ${st.punit === 'yd' ? 'selected' : ''}>Yards</option></select></label>
@@ -448,7 +448,7 @@ function viewPrefs() {
 
 function syncText() {
   const s = Sync.state;
-  if (s.status === 'off') return `Everything is stored only in this browser on this device. ${s.hosted ? 'Sign in from the dashboard\'s Settings' : 'Sign in'} to have the same plan on all your devices.`;
+  if (s.status === 'off') return `Everything is stored only in this browser on this device. ${s.hosted ? 'Sign in from Orbit\'s Settings' : 'Sign in'} to have the same plan on all your devices.`;
   const last = { busy: 'Syncing…', ok: 'Everything is saved.', offline: 'You are offline. Changes will sync when you are back.', error: `Sync is not working right now. Your changes are safe on this device.${s.error ? ` (${esc(s.error)})` : ''}` }[s.status];
   return `Signed in as ${esc(s.email)}. Your plan is the same on every device where you sign in. ${last}`;
 }
