@@ -184,7 +184,7 @@ function viewDay(dk) {
     <p class="muted">${esc(phaseLabel(w.ph))} · ${fmtMin(dayTotal(w, di))} · in recommended order · <button class="lnk" data-a="swapday" data-k="${w.key}" data-d="${di}">Swap whole day</button></p>
     ${ss.map((s, i) => `
     <article class="panel sess g-${s.kind} st-${s.status}">
-      <header>${ico(s.kind)}<div><h2>${esc(s.title)}</h2><small>${meta(s)}</small></div>${chip(s)}</header>
+      <header>${ico(s.kind)}<div><h2><a href="#w-${s.id}">${esc(s.title)}</a></h2><small>${meta(s)}</small></div>${chip(s)}</header>
       ${s.subFrom ? `<p class="muted sm">Substituted for ${esc(s.subFrom)}</p>` : ''}${s.mod === 'easier' ? '<p class="muted sm">Eased for low energy</p>' : ''}${s.adj ? `<p class="muted sm">${esc(s.adj)}</p>` : ''}
       <p>${esc(s.purpose)}</p>
       <dl class="facts"><div><dt>Target</dt><dd>${fill(s.zone)}</dd></div><div><dt>Main work</dt><dd>${mainLine(s)}</dd></div><div><dt>Equipment</dt><dd>${esc(s.eq)}</dd></div><div><dt>Alternative</dt><dd>${esc(s.alt)}</dd></div></dl>
