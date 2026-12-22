@@ -320,4 +320,5 @@ main{container-type:inline-size}
   .wi{grid-template-columns:auto minmax(0,1fr) auto}
   .wi b{display:block}
   .wi em{grid-column:auto}
+  .goals{grid-template-columns:minmax(0,1fr)}
 }
