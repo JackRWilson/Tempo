@@ -97,11 +97,14 @@ function viewToday() {
   if (!D.settings.setup) return `<div class="wrap pad narrow">${head}<h1>Welcome</h1>${setupCard()}</div>`;
   if (!w) return `<div class="wrap pad narrow">${head}<h1>Starts ${fmtDate(parseYmd(D.settings.start), { month: 'long', day: 'numeric' })}</h1><p class="muted">Change the start week in <a href="#prefs">Settings</a>.</p></div>`;
   const di = dayIdx(new Date()), ss = daySess(w, di);
-  const allDone = ss.length && ss.every(s => isDone(s) || s.status === 'skipped');
-  return `<div class="wrap pad today">${head}
-    <h1>${!ss.length ? 'Rest day' : allDone ? 'Done for today' : 'Today'}</h1>
+  // The headline says where the day stands; the block, week and time sit under it as pills.
+  const left = ss.filter(s => !isDone(s) && s.status !== 'skipped').length;
+  const title = !ss.length ? 'Rest day' : !left ? 'Done for today' : `${left} workout${left > 1 ? 's' : ''} left`;
+  const pills = [...phaseLabel(w.ph).split(' · '), ...(ss.length ? [`${fmtMin(dayTotal(w, di))} total`] : [])];
+  return `<div class="wrap pad today">${crumb('Today')}
+    <h1>${title}</h1>
     <div class="cols"><div class="col-main">
-    <p class="muted">${esc(phaseLabel(w.ph))}${ss.length ? ` · ${fmtMin(dayTotal(w, di))} total` : ''}</p>
+    <p class="tpills">${pills.map(p => `<span>${esc(p)}</span>`).join('')}</p>
     ${!ss.length ? '<p class="panel">Nothing scheduled. Easy walk, stretch, sleep well.</p>' : ss.map(s => tcard(w, s, todayKey(), true)).join('')}
     </div><div class="col-side">
     ${tomorrow()}

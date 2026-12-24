@@ -28,6 +28,7 @@ p{margin:.4em 0}
 .muted{color:var(--mut)}.sm{font-size:13px}.mono{font-family:var(--mono)}
 .crumb{font:12px var(--mono);color:var(--mut);margin:0 0 6px}.crumb span{opacity:.6}
 .eyebrow{margin:0;color:var(--mut);font:13px var(--mono)}
+.tpills{display:flex;flex-wrap:wrap;gap:6px;margin:0}.tpills span{padding:3px 10px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--mut);font-size:13px;white-space:nowrap}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:1px solid var(--accent);outline-offset:1px}
 
