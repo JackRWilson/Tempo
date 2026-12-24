@@ -820,6 +820,11 @@ document.addEventListener('input', e => {
 // Phones can skip an input event (autofill, the keyboard's own suggestions); leaving a set field
 // redraws the counts from what is saved so they are never left behind.
 document.addEventListener('focusout', e => { if (e.target.dataset?.set) statusBar(); });
+// And once more when the app is put away or closed, and when a field is left: whatever is in the log is kept
+// even when the phone skipped an input event (autofill, its keyboard's suggestions) and Save was never pressed.
+document.addEventListener('change', e => { if (e.target.id?.startsWith('lg-')) saveDraft(); });
+addEventListener('pagehide', () => { if (document.getElementById('log')) saveDraft(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && document.getElementById('log')) saveDraft(); });
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.set) { const [sid, k, i] = el.dataset.set.split('|'); saveSet(sid, k, +i); }
