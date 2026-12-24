@@ -290,12 +290,17 @@ function generateWeek(key, D) {
 function refreshPlanned(w, D) {
   w.ph = phaseFor(w.key, D);
   const fresh = generateWeek(w.key, D);
-  const keep = w.sessions.filter(s => s.status !== 'planned' || s.custom || s.log);
+  // A day that has arrived is locked: its workouts never change after the fact, even when
+  // a log elsewhere teaches the planner something. Only days still ahead are planned again.
+  const today = todayKey();
+  const arrived = day => ymd(addDays(parseYmd(w.key), day)) <= today;
+  const keep = w.sessions.filter(s => s.status !== 'planned' || s.custom || s.log || s.started || arrived(s.day));
   const byId = Object.fromEntries(w.sessions.map(s => [s.id, s]));
   const out = keep.slice();
   for (const f of fresh.sessions) {
     if (out.some(s => s.id === f.id)) continue;
     const old = byId[f.id];
+    if (arrived(old && old.moved ? old.day : f.day)) continue;
     if (old?.started) Object.assign(f, { started: old.started, first: old.first, clock: old.clock });
     out.push(old && old.moved ? { ...f, day: old.day, ord: old.ord, moved: true } : f);
   }

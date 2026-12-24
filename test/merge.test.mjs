@@ -104,3 +104,17 @@ test('settings and check-ins', () => {
   assert.deepEqual(Object.keys(a.data.checkins).sort(), ['2026-01-05', '2026-01-12'])
   b.merge(a); assert.deepEqual(b.data.overrides, a.data.overrides)
 })
+
+test('a day that has arrived keeps its workouts when the plan is worked out again', () => {
+  const a = device()
+  a.setUp()
+  a.open()
+  const w = a.data.weeks[a.key]
+  const todayIdx = (new Date().getDay() + 6) % 7
+  for (const s of w.sessions) s.title = `old ${s.day}`
+  a.open()
+  for (const s of a.data.weeks[a.key].sessions) {
+    if (s.day <= todayIdx) assert.equal(s.title, `old ${s.day}`, `day ${s.day} changed`)
+    else assert.notEqual(s.title, `old ${s.day}`, `day ${s.day} should be planned again`)
+  }
+})
