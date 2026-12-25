@@ -46,6 +46,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .brand{display:none}
 .status{order:2;flex:none;display:flex;gap:12px;align-items:center;min-height:22px;padding:0 10px env(safe-area-inset-bottom);background:var(--status);color:var(--status-ink);border-top:1px solid var(--line);font:12px var(--mono);white-space:nowrap;overflow:hidden}
 .status .r{margin-inline-start:auto}
+/* What a workout is, for a host that shows it in its own bar under the workout's clock (Orbit). Tempo shows it at the top. */
+.status-sum{display:none}
 .status.wk{gap:0;align-items:stretch;padding:0 4px env(safe-area-inset-bottom) 0;border-top:2px solid var(--k);background:var(--bar);color:#c5c5c5;animation:in-up .2s ease-out}
 .wk>*{flex:1 1 0;display:flex;flex-direction:column;justify-content:center;gap:1px;min-height:58px;padding:0 2px 0 8px;text-align:start}
 .wk small{font:11px var(--mono);color:#a8a8a8;overflow:hidden;text-overflow:ellipsis}

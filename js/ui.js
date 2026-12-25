@@ -655,6 +655,11 @@ function statusBar() {
   const id = routeId(), [ww, s] = id ? findS(id) : [], el = $('#status');
   document.body.classList.toggle('inwk', !!s);
   el.className = s ? `status wk g-${s.kind}` : 'status';
+  const sum = $('#status-sum');
+  if (sum) {
+    sum.hidden = !s;
+    if (s) { const v = volume(ww); sum.innerHTML = `<span><b>${esc(s.title)}</b> · ${esc(fmtDate(dateOf(ww, s.day), { weekday: 'long', month: 'short', day: 'numeric' }))}</span><span>${esc(phaseLabel(ww.ph))}</span><span class="r">This week: ${v.sessions[0]}/${v.sessions[1]} done</span>`; }
+  }
   if (s) { el.innerHTML = `<a class="bk" href="#today" aria-label="Back to Today">‹</a>${workoutCells(ww, s)}`; tickBar(); return; }
   const w = D.weeks[curKey()];
   if (!w || !D.settings.setup) { el.innerHTML = '<span>Tempo</span>'; return; }
