@@ -64,3 +64,7 @@ Sync uses the same Supabase project as Tally and the Life Dashboard. It needs th
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installable app and offline support |
 
 Installed copies pick up new deploys automatically whenever they're online. If a phone ever seems stuck on an old version, bump the version in `js/version.js` (also shown at the bottom of Settings).
+
+## License
+
+[MIT](LICENSE)
