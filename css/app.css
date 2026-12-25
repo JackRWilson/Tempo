@@ -178,6 +178,7 @@ h2 .ico{width:28px;height:28px}h2 .ico svg{width:17px;height:17px}
 .metrics .wide{grid-column:1/-1}
 .metrics small{color:var(--mut);font:11px var(--mono)}.metrics b{font-size:16px;font-weight:600;color:var(--strong)}
 .step{padding:12px 14px}
+.how h4{margin:14px 0 4px;font-size:16px}.how ol{margin:0;padding-inline-start:22px}.how li{padding:2px 0;font-size:15px;line-height:1.45}
 .step ul{list-style:disc;margin:0;padding-inline-start:20px}
 .step li{padding:3px 0;font-size:16px;line-height:1.4}.step li::marker{color:var(--mut)}
 ul.dots{list-style:disc;padding-inline-start:20px}ul.dots li{font-size:15px;padding:3px 0}

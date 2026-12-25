@@ -208,6 +208,12 @@ function viewDay(dk) {
 }
 
 // ---------- Workout view ----------
+// Step-by-step instructions for each drill of a mobility routine, found by the name before its dose.
+function howTo(s) {
+  if (s.kind !== 'mobility') return '';
+  const ds = s.secs.flatMap(x => x.it).map(t => t.split(': ')[0]).filter(n => HOW[n]);
+  return ds.length ? `<details class="panel step how"><summary>How to do each stretch</summary>${ds.map(n => `<h4>${esc(n)}</h4><ol>${HOW[n].map(t => `<li>${esc(t)}</li>`).join('')}</ol>`).join('')}</details>` : '';
+}
 function viewWorkout(id) {
   const [w, s] = findS(id);
   if (!s) return `<div class="wrap pad"><p>Workout not found.</p><a href="#today">Back</a></div>`;
@@ -216,7 +222,7 @@ function viewWorkout(id) {
   const fresh = str && !isDone(s) && s.ex.some(e => target(e, D, dk, w.ph?.deload).w == null);
   const secs = s.secs.map(x => `<section class="panel step"><h3>${esc(x.n)}</h3><ul>${x.it.map(t => `<li>${fill(t)}</li>`).join('')}</ul></section>`).join('');
   const body = str ? secs + (fresh ? '<p class="note">No target yet? Pick a weight that leaves the listed reps in reserve (RIR). Next time it is set for you.</p>' : '') + s.ex.map(e => exCard(w, s, e, dk)).join('')
-    : secs + `<details class="panel step"><summary>Technique reminders</summary><ul class="dots">${s.tips.map(t => `<li>${fill(t)}</li>`).join('')}</ul><p class="muted">Alternative: ${esc(s.alt)}</p></details>`;
+    : secs + howTo(s) + `<details class="panel step"><summary>Technique reminders</summary><ul class="dots">${s.tips.map(t => `<li>${fill(t)}</li>`).join('')}</ul><p class="muted">Alternative: ${esc(s.alt)}</p></details>`;
   const open = ui.logOpen[s.id] || isDone(s) || ['min', 'hr', 'dist', 'rpe', 'feel', 'notes'].some(f => s.log?.[f]);
   return `<div class="wrap pad narrow">
     ${crumb(fmtDate(dateOf(w, s.day), { weekday: 'long' }), s.title)}
