@@ -302,7 +302,7 @@ function chart(series, labels, opts = {}) {
 function drawCharts() {
   document.querySelectorAll('.chart').forEach(el => {
     const c = ui.charts[+el.dataset.c]; if (!c) return;
-    const W = Math.max(200, el.clientWidth), H = c.opts.h || 150, L = 34, R = 8, T = 10, B = 22;
+    const W = Math.max(120, el.clientWidth), H = c.opts.h || 150, L = 34, R = 8, T = 10, B = 22;
     const vals = c.series.flatMap(s => s.vals).filter(v => v != null);
     let lo = c.opts.min ?? Math.min(0, ...vals), hi = c.opts.max ?? Math.max(1, ...vals);
     if (hi === lo) hi = lo + 1;
