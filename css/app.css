@@ -81,10 +81,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 .lnk:hover{text-decoration:underline}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 
-/* Progress: boxes in a row are as tall as the tallest, and the last row is always full (the last box widens) */
-.grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-items:stretch}
+/* Progress, in groups: this week, trends, and the five sports side by side at one size. Boxes in a row are as tall
+   as the tallest, and every group ends on a full row. */
+.pg{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-items:stretch;margin:12px 0}
+.pg>.panel{margin:0}
+.pg-h{margin:22px 0 0;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+.kpis.strip div{justify-content:center}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px;margin-bottom:12px}
-.grid>.panel{margin:0}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px}
 
 /* icons & session rows */
@@ -295,10 +298,6 @@ main{container-type:inline-size}
   .today .peek{display:grid}
   .mc .ev{justify-content:flex-start}.mc .ev i{display:block}.wi b{display:block}
   .today .tmrw{margin-top:0;padding-top:0;border-top:0}
-  .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch}
-  .top .kpis{margin:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr}
-  .top .kpis div{justify-content:center;min-height:82px}
-  .top>.panel{margin:0}
 }
 /* Today fills the screen: the workouts keep their size until there are too many, then their steps give way; this week takes the rest */
 @container (min-width:880px){
@@ -313,14 +312,22 @@ main{container-type:inline-size}
   .today .glance{flex:1 0 auto;display:flex;flex-direction:column;margin:14px 0 0}
   .today .wkcols{flex:1 1 auto}
 }
-@container (min-width:700px) and (max-width:1149px){
-  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .grid>:last-child:nth-child(odd){grid-column:1/-1}
+@container (min-width:640px){
+  .pg-trends{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pg-trends>.pg-wide{grid-column:span 2}
+}
+@container (min-width:880px){
+  .pg-week{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+  .pg-trends{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (min-width:1080px){
+  /* The five sports in one row: their figures as label-and-value lines, to fit */
+  .pg-sports{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .pg-sports .stats{grid-template-columns:minmax(0,1fr)}
+  .pg-sports .stats div{flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:8px;padding:6px 8px}
+  .pg-sports .stats span{flex-basis:100%;text-align:right}
 }
 @container (min-width:1150px){
-  .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .grid>:last-child:nth-child(3n+1){grid-column:1/-1}
-  .grid>:last-child:nth-child(3n+2){grid-column:span 2}
   .days{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 /* Narrow screens: this week as a list, one day a row, so nothing is squeezed or overlaps */

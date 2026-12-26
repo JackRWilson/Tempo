@@ -431,16 +431,15 @@ function analysis(keys) {
     ['Farthest swim', best.swim && `${num(best.swim.v)} ${unitP()}`, best.swim],
     ...topLifts.map(([id, l]) => [EX[id].n, `${esc(l.w)} ${unitW()} × ${esc(l.r)}`, l]),
   ];
-  return `
-      <section class="panel">
+  // Consistency, training load, intensity mix, personal bests
+  return [`<section class="panel">
         <h2>Consistency</h2>
         <div class="stats">
           <div><small>Streak</small><b>${streak} week${streak === 1 ? '' : 's'}</b><span>at 80% or more</span></div>
           <div><small>Last 4 weeks</small><b>${(v => v == null ? '–' : `${Math.round(v * 100)}%`)(avg(comp.slice(-4).filter(v => v != null)))}</b><span>of sessions done</span></div>
         </div>
         ${chart([{ name: 'Done', vals: comp.map(v => v == null ? null : Math.round(v * 100)), tip: v => `${v}% done` }], labels, { min: 0, max: 100, fmt: v => `${Math.round(v)}%`, label: 'Share of sessions done per week', h: 130 })}
-      </section>
-      <section class="panel">
+      </section>`, `<section class="panel">
         <h2>Training load</h2>
         <div class="stats">
           <div><small>Last 7 days</small><b>${num(acute)}</b><span>minutes × effort</span></div>
@@ -448,18 +447,16 @@ function analysis(keys) {
         </div>
         <p class="muted sm">${advice}</p>
         ${chart([{ name: 'Load', kind: 'run', vals: loadW, tip: v => `${num(v)} load` }], labels, { label: 'Training load per week', h: 130 })}
-      </section>
-      <section class="panel">
+      </section>`, `<section class="panel">
         <h2>Intensity mix</h2>
         <p class="muted">Last 4 weeks, by time</p>
         ${tot ? `<div class="mix"><i class="i-easy" style="flex:${mix.easy}"></i><i class="i-moderate" style="flex:${mix.moderate}"></i><i class="i-hard" style="flex:${mix.hard}"></i></div>
         <div class="stats three"><div><small>Easy</small><b>${pc(mix.easy)}%</b><span>${fmtMin(mix.easy)}</span></div><div><small>Moderate</small><b>${pc(mix.moderate)}%</b><span>${fmtMin(mix.moderate)}</span></div><div><small>Hard</small><b>${pc(mix.hard)}%</b><span>${fmtMin(mix.hard)}</span></div></div>
         <p class="muted sm">${pc(mix.easy) >= 70 ? 'Mostly easy, as endurance training should be: about 80% easy builds the base that the hard days sharpen.' : 'Less easy time than usual for endurance training. About 80% easy lets the hard sessions count.'}</p>` : '<p class="muted">Finish some sessions to see this.</p>'}
-      </section>
-      <section class="panel">
+      </section>`, `<section class="panel pg-wide">
         <h2>Personal bests</h2>
         ${pb.some(x => x[1]) ? `<ul class="pbs">${pb.filter(x => x[1]).map(([a, b, x]) => `<li><span>${esc(a)}</span><b>${b}</b><small>${fmtShort(x.dk)}</small></li>`).join('')}</ul>` : '<p class="muted">Your longest and heaviest sessions will show here.</p>'}
-      </section>`;
+      </section>`];
 }
 function viewProgress() {
   const w = ensureCurrent();
@@ -474,7 +471,7 @@ function viewProgress() {
   if (ov) msg = `<p class="note">${ov === 'deload' ? 'You made this a deload week.' : 'You postponed this week’s deload.'} <button class="lnk" data-a="deload-undo">Undo</button></p>`;
   else if (!w.ph.deload && ck && (ck === 5 || (ck >= 4 && prevCk >= 4))) msg = `<div class="note warn">Fatigue is building. A lighter week now will pay off. <button class="btn sm" data-a="deload-now">Make this a deload week</button></div>`;
   else if (w.ph.deload && ck && ck <= 2) msg = `<div class="note">Feeling fresh in a deload week? <button class="btn sm ghost" data-a="deload-push">Push the deload back a week</button></div>`;
-  const labels = keys.map(fmtShort);
+  const labels = keys.map(fmtShort), trends = analysis(keys);
   const hoursBy = KINDS.map(k => ({ name: KIND[k], kind: k, vals: keys.map(wk => D.weeks[wk] ? +(doneIn(wk, k).reduce((a, x) => a + mins(x.s), 0) / 60).toFixed(2) : null), tip: v => `${v.toFixed(1)} h` }));
   const recov = keys.map(k => D.checkins[k]?.fatigue ? 6 - D.checkins[k].fatigue : null);
   const feelW = keys.map(k => avg(doneIn(k).map(x => +x.s.log?.feel).filter(Boolean)));
@@ -483,22 +480,23 @@ function viewProgress() {
     ${crumb('Progress')}
     <h1>This week</h1>
     <p class="muted">${fmtShort(w.key)} – ${fmtShort(weekEnd(w.key))} · ${esc(phaseLabel(w.ph))}</p>
-    <div class="top"><div class="kpis">
+    <div class="kpis strip">
       <div><small>Sessions</small><b>${done.length}<em>/${all.length}</em></b></div>
       <div><small>Hours</small><b>${hours.toFixed(1)}<em>/${hoursPlan.toFixed(1)}</em></b></div>
       <div><small>Avg effort</small><b>${rpe ? rpe.toFixed(1) : '–'}<em>${rpe ? ' RPE' : ''}</em></b></div>
       <div><small>Body feeling</small><b>${feelAll ? FEEL[Math.round(feelAll) - 1] : '–'}</b></div>
     </div>
-    <section class="panel">
+    ${Sync.state.hosted ? '<div id="host-progress"></div>' : ''}
+    <div class="pg pg-week"><section class="panel">
       <h2>Done this week</h2>
       ${KINDS.map(k => { const g = weekGoal(w, k); return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(g.did)} of ${num(g.plan)} ${UNIT(k)}</span><div class="bar"><i style="width:${Math.min(100, g.did / g.plan * 100)}%"></i></div></div>` : ''; }).join('')}
-    </section></div>
-    ${Sync.state.hosted ? '<div id="host-progress"></div>' : ''}
+    </section>
     <section class="panel">
       <h2>Training hours per week</h2>
       ${chart(hoursBy, labels, { fmt: v => v.toFixed(1), label: 'Hours per sport per week', h: 190 })}
-    </section>
-    <div class="grid">${analysis(keys)}
+    </section></div>
+    <h2 class="pg-h">Trends</h2>
+    <div class="pg pg-trends">${trends[0]}${trends[1]}
       <section class="panel">
         <h2>Recovery</h2>
         <p class="muted">${esc(phaseLabel(w.ph))}${!w.ph.deload && next ? ` · next deload week of ${fmtShort(next)}` : ''}</p>
@@ -507,8 +505,10 @@ function viewProgress() {
         ${chart([{ name: 'Recovery (check-in)', kind: 'mobility', vals: recov, tip: v => ['Drained', 'Tired', 'OK', 'Good', 'Fresh'][Math.round(v) - 1] }, { name: 'Body feel (logs)', kind: 'swim', vals: feelW, dash: true, tip: v => FEEL[Math.round(v) - 1] }, { name: 'Effort (RPE ÷ 2)', kind: 'run', vals: rpeW, dash: true, tip: v => `RPE ${(v * 2).toFixed(1)}` }], labels, { min: 1, max: 5, fmt: v => ['', 'Low', '', 'Mid', '', 'High'][Math.round(v)] || '', label: 'Recovery, feel and effort', h: 150 })}
         <p class="muted sm">Recovery and feel rising while effort holds steady means you're absorbing the training.</p>
       </section>
-      ${KINDS.map(k => sportCard(w, k, keys, k4)).join('')}
+      ${trends[2]}${trends[3]}
     </div>
+    <h2 class="pg-h">By sport</h2>
+    <div class="pg pg-sports">${KINDS.map(k => sportCard(w, k, keys, k4)).join('')}</div>
   </div>`;
 }
 
