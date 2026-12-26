@@ -6,17 +6,21 @@ const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const mondayOf = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return addDays(x, -((x.getDay() + 6) % 7)); };
-const weekKeyOf = d => ymd(mondayOf(d));
+// Weeks begin on the day in settings.weekStart (0 Sunday, 1 Monday); realign() keeps WS in step with it.
+let WS = 1;
+const weekStartOf = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return addDays(x, -((x.getDay() + 7 - WS) % 7)); };
+const weekKeyOf = d => ymd(weekStartOf(d));
 const todayKey = () => ymd(new Date());
-const dayIdx = d => (d.getDay() + 6) % 7;
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const DAY3 = DAYS.map(d => d.slice(0, 3));
+const dayIdx = d => (d.getDay() + 7 - WS) % 7;
+const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// The name of a day of the week by its place in the week, and the week's days in order
+const dayName = i => NAMES[(i + WS) % 7];
+const weekDays = () => NAMES.map((_, i) => dayName(i));
 const weeksBetween = (a, b) => Math.round((parseYmd(b) - parseYmd(a)) / 6048e5);
 
 // ---------- phase / deload ----------
 function phaseFor(key, D) {
-  const start = D.settings.start;
+  const start = weekKeyOf(parseYmd(D.settings.start));
   const gi = weeksBetween(start, key);
   if (gi < 0) return null;
   const every = D.settings.deloadEvery || 4;
@@ -276,14 +280,48 @@ function generateWeek(key, D) {
   if (!ph) return null;
   const w = { key, ph, sessions: [], v: 2 };
   const c = ctxOf(w, D);
-  PLAN.forEach((day, di) => day.forEach(([slot, f, flag], ord) => {
+  // PLAN runs Monday to Sunday, and each workout keeps its weekday whichever day the week starts on.
+  // Nothing is planned before the day the plan starts.
+  PLAN.forEach((day, mi) => day.forEach(([slot, f, flag], ord) => {
+    const di = (mi + 8 - WS) % 7;
     if (flag === 'third' && !thirdRunOn(c, D)) return;
+    if (ymd(addDays(parseYmd(key), di)) < D.settings.start) return;
     const cat0 = typeof f === 'function' ? f(c) : f, kind = kindOf(cat0), a = adapt(kind, c, D);
     const cat = typeof f === 'function' ? f(a) : f, body = build(cat, c, D);
     if (cat !== cat0) body.adj = adjText(kind, a.lvl);
     w.sessions.push({ id: `${key}-${slot}`, slot, day: di, ord, ...body, optional: flag === 'opt', status: 'planned', log: null });
   }));
   return w;
+}
+
+/* Groups the weeks by the week start in d.settings, and makes it the one in use. Weeks kept under another start
+   (before it changed, or from a device that has not caught up yet) are regrouped by each workout's date: every
+   workout keeps its day, its log and its history, and takes the id its new week gives its slot. When two copies
+   of one workout meet, the newer change wins, as when merging. */
+function realign(d) {
+  WS = d.settings.weekStart === 0 ? 0 : 1;
+  const off = k => weekKeyOf(parseYmd(k)) !== k;
+  for (const k of Object.keys(d.overrides || {})) if (off(k)) { const nk = weekKeyOf(parseYmd(k)); if (!(nk in d.overrides)) d.overrides[nk] = d.overrides[k]; delete d.overrides[k]; }
+  const stale = Object.keys(d.weeks || {}).filter(off);
+  if (!stale.length) return d;
+  const t = d.t || (d.t = {}), done = s => s.status === 'done' || s.status === 'modified';
+  const rank = s => [t[s.id] || 0, (done(s) ? 2 : 0) + (s.log ? 1 : 0)];
+  const better = (a, b) => { const [ta, wa] = rank(a), [tb, wb] = rank(b); return ta !== tb ? ta > tb : wa > wb; };
+  for (const k of stale) {
+    const w = d.weeks[k]; delete d.weeks[k];
+    for (const s of w.sessions) {
+      const date = addDays(parseYmd(k), s.day), nk = weekKeyOf(date);
+      const into = d.weeks[nk] || (d.weeks[nk] = { key: nk, ph: null, sessions: [], v: w.v || 2 });
+      if (w.act) into.act = true;
+      const id = `${nk}-${s.slot}`, moved = { ...s, id, day: dayIdx(date) };
+      if (t[s.id]) { t[id] = Math.max(t[id] || 0, t[s.id]); if (s.id !== id) delete t[s.id]; }
+      const i = into.sessions.findIndex(x => x.id === id);
+      if (i < 0) into.sessions.push(moved);
+      else if (better(moved, into.sessions[i])) into.sessions[i] = moved;
+    }
+  }
+  for (const w of Object.values(d.weeks)) w.ph = phaseFor(w.key, d);
+  return d;
 }
 
 // Rebuild planned, unedited sessions (after a phase or settings change). Done/skipped/edited ones stay.
@@ -423,20 +461,20 @@ function warnings(w) {
   const has = (d, f) => d >= 0 && d < 7 && by[d].some(f);
   const tpl = t => s => s.kind === 'strength' && s.tpl === t;
   for (let d = 0; d < 6; d++) {
-    const a = DAY3[d], b = DAY3[d + 1];
+    const a = dayName(d).slice(0, 3), b = dayName(d + 1).slice(0, 3);
     if (has(d, tpl('A')) && has(d + 1, tpl('A'))) out.push(`Upper-body strength on ${a} and ${b}: the same muscles need 48 h.`);
     if (has(d, tpl('B')) && has(d + 1, tpl('B'))) out.push(`Lower-body strength on ${a} and ${b}: the same muscles need 48 h.`);
     if ((has(d, tpl('B')) && has(d + 1, tpl('C'))) || (has(d, tpl('C')) && has(d + 1, tpl('B')))) out.push(`Lower and athletic strength on ${a} and ${b}: both load the legs.`);
     if (has(d, tpl('B')) && has(d + 1, s => s.kind !== 'strength' && isHard(s) && (s.kind === 'bike' || s.kind === 'run'))) out.push(`Lower-body strength on ${a} leaves tired legs for ${b}'s hard ${by[d + 1].find(s => isHard(s)).kind} session.`);
     if (has(d, s => s.kind === 'run') && has(d + 1, s => s.kind === 'run')) out.push(`Runs on ${a} and ${b}: back-to-back running days stack up impact.`);
     const legHard = x => (x.kind === 'strength' && x.tpl === 'B') || ((x.kind === 'bike' || x.kind === 'run') && isHard(x));
-    if (d < 5 && [0, 1, 2].every(i => has(d + i, legHard))) out.push(`${a}–${DAY3[d + 2]}: three leg-demanding days in a row. Consider an easy day in between.`);
+    if (d < 5 && [0, 1, 2].every(i => has(d + i, legHard))) out.push(`${a}–${dayName(d + 2).slice(0, 3)}: three leg-demanding days in a row. Consider an easy day in between.`);
   }
   by.forEach((list, d) => {
-    if (list.filter(isHard).length >= 2) out.push(`${DAYS[d]} has two demanding sessions.`);
-    if (list.length >= 4) out.push(`${DAYS[d]} has ${list.length} sessions; that is a long day.`);
+    if (list.filter(isHard).length >= 2) out.push(`${dayName(d)} has two demanding sessions.`);
+    if (list.length >= 4) out.push(`${dayName(d)} has ${list.length} sessions; that is a long day.`);
     const brick = list.find(s => s.cat === 'run-brick');
-    if (brick && !list.some(s => s.kind === 'bike' && s.ord < brick.ord)) out.push(`The brick run on ${DAYS[d]} is no longer after a bike ride: treat it as a normal easy run.`);
+    if (brick && !list.some(s => s.kind === 'bike' && s.ord < brick.ord)) out.push(`The brick run on ${dayName(d)} is no longer after a bike ride: treat it as a normal easy run.`);
   });
   return [...new Set(out)];
 }

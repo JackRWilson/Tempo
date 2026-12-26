@@ -81,7 +81,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .lnk:hover{text-decoration:underline}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 
-.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start}
+/* Progress: boxes in a row are as tall as the tallest, and the last row is always full (the last box widens) */
+.grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-items:stretch}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px;margin-bottom:12px}
 .grid>.panel{margin:0}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px}
@@ -154,6 +155,8 @@ h2 .ico{width:28px;height:28px}h2 .ico svg{width:17px;height:17px}
 .mc .ev{display:flex;align-items:center;gap:4px;min-width:0;font-size:12px;color:var(--ink);opacity:.5}
 .mc .ev i{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none}
 .mc .ev.f{opacity:1}.mc .ev.x{opacity:.2;text-decoration:line-through}
+/* Done, with the week view's check */
+.mc .ev .ck{font:700 11px var(--mono);font-style:normal;color:var(--ok);line-height:1}
 .mc.out{opacity:.4}
 .mc.now{border-color:var(--accent)}.mc.now b{color:var(--accent)}
 .mc:not(:has(.ev)){justify-content:flex-start}
@@ -292,8 +295,8 @@ main{container-type:inline-size}
   .today .peek{display:grid}
   .mc .ev{justify-content:flex-start}.mc .ev i{display:block}.wi b{display:block}
   .today .tmrw{margin-top:0;padding-top:0;border-top:0}
-  .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
-  .top .kpis{margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch}
+  .top .kpis{margin:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr}
   .top .kpis div{justify-content:center;min-height:82px}
   .top>.panel{margin:0}
 }
@@ -310,8 +313,14 @@ main{container-type:inline-size}
   .today .glance{flex:1 0 auto;display:flex;flex-direction:column;margin:14px 0 0}
   .today .wkcols{flex:1 1 auto}
 }
+@container (min-width:700px) and (max-width:1149px){
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid>:last-child:nth-child(odd){grid-column:1/-1}
+}
 @container (min-width:1150px){
   .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .grid>:last-child:nth-child(3n+1){grid-column:1/-1}
+  .grid>:last-child:nth-child(3n+2){grid-column:span 2}
   .days{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 /* Narrow screens: this week as a list, one day a row, so nothing is squeezed or overlaps */

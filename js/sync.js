@@ -45,7 +45,7 @@ const Sync = (() => {
     if (owner && owner !== user.id) {
       put(`${STORE_KEY}.${owner}`, JSON.stringify(D));
       const own = get(`${STORE_KEY}.${user.id}`);
-      D = own ? withDefaults(JSON.parse(own)) : defaults();
+      D = realign(own ? withDefaults(JSON.parse(own)) : defaults());
       saveDerived(); merged();
       put(META, user.id);
     }

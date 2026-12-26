@@ -87,7 +87,8 @@ function setupCard() {
       <label class="fld"><span>Weights</span><select id="pf-wunit"><option value="lb" ${st.wunit === 'lb' ? 'selected' : ''}>Pounds (lb)</option><option value="kg" ${st.wunit === 'kg' ? 'selected' : ''}>Kilograms (kg)</option></select></label>
       <label class="fld"><span>Pool</span><select id="pf-punit"><option value="m" ${st.punit === 'm' ? 'selected' : ''}>Metres</option><option value="yd" ${st.punit === 'yd' ? 'selected' : ''}>Yards</option></select></label>
       <label class="fld"><span>Max heart rate (optional)</span><input id="pf-maxHR" inputmode="numeric" value="${esc(st.maxHR)}" placeholder="e.g. 188"></label>
-      <label class="fld"><span>Start week</span><input type="date" id="pf-start" value="${esc(st.start)}"></label>
+      <label class="fld"><span>Start day</span><input type="date" id="pf-start" value="${esc(st.start)}"></label>
+      ${Sync.state.hosted ? '' : weekStartField(st)}
     </div>
     <button class="btn" data-a="setup-done">Start training</button></section>`;
 }
@@ -95,7 +96,7 @@ function viewToday() {
   const w = ensureCurrent();
   const head = crumb('Today') + `<p class="eyebrow">${fmtDate(new Date())}</p>`;
   if (!D.settings.setup) return `<div class="wrap pad narrow">${head}<h1>Welcome</h1>${setupCard()}</div>`;
-  if (!w) return `<div class="wrap pad narrow">${head}<h1>Starts ${fmtDate(parseYmd(D.settings.start), { month: 'long', day: 'numeric' })}</h1><p class="muted">Change the start week in <a href="#prefs">Settings</a>.</p></div>`;
+  if (!w) return `<div class="wrap pad narrow">${head}<h1>Starts ${fmtDate(parseYmd(D.settings.start), { month: 'long', day: 'numeric' })}</h1><p class="muted">Change the start day in <a href="#prefs">Settings</a>.</p></div>`;
   const di = dayIdx(new Date()), ss = daySess(w, di);
   // The headline says where the day stands; the block, week and time sit under it as pills.
   const left = ss.filter(s => !isDone(s) && s.status !== 'skipped').length;
@@ -134,7 +135,7 @@ function peek(w, s) {
 function weekGlance(w) {
   const tk = todayKey();
   return `<section class="panel glance"><h2><a href="#plan">This week</a> <small>${fmtDate(dateOf(w, 0), { month: 'short', day: 'numeric' })} to ${fmtDate(dateOf(w, 6), { month: 'short', day: 'numeric' })}</small></h2>
-    <div class="wkcols">${DAYS.map((dn, i) => {
+    <div class="wkcols">${weekDays().map((dn, i) => {
       const d = dateOf(w, i), dk = ymd(d), ss = daySess(w, i).filter(x => !(x.optional && x.kind === 'mobility' && !isDone(x)));
       return `<a class="wc ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''}" href="#day-${dk}"><small>${esc(dn.slice(0, 3))} ${d.getDate()}</small>${ss.length ? ss.map(x => `<span class="wi g-${x.kind} st-${x.status} ${!isDone(x) && x.status !== 'skipped' && dk < tk ? 'miss' : ''}">${ico(x.kind, 'xs')}<b>${esc(x.title)}</b><em>${isDone(x) ? '✓' : x.status === 'skipped' ? 'Skipped' : esc(amount(x))}</em></span>`).join('') : '<em class="rest">Rest</em>'}</a>`;
     }).join('')}</div>
@@ -151,11 +152,11 @@ function tomorrow() {
 }
 
 // ---------- Plan ----------
-// One month, Sunday to Saturday, like a wall calendar. This week stands out; the rest are dimmed.
+// One month, a week to a row from the day weeks start on, like a wall calendar. This week stands out; the rest are dimmed.
 function viewPlan() {
   const now = new Date(), m = ui.month || `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
   const [y, mo] = m.split('-').map(Number), first = new Date(y, mo - 1, 1), last = new Date(y, mo, 0);
-  const sun = d => addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -d.getDay());
+  const sun = weekStartOf;
   const tk = todayKey(), thisRow = ymd(sun(now)), weeks = {}, deloads = new Set();
   const weekOf = d => { const k = weekKeyOf(d); if (!(k in weeks)) weeks[k] = phaseFor(k, D) ? getWeek(k) : null; return weeks[k]; };
   const rows = [];
@@ -163,14 +164,14 @@ function viewPlan() {
   const grid = rows.map(s => `<div class="mw ${ymd(s) === thisRow ? 'cur' : ''}">${[0, 1, 2, 3, 4, 5, 6].map(i => {
     const d = addDays(s, i), dk = ymd(d), w = weekOf(d), ss = w ? daySess(w, dayIdx(d)).filter(x => !x.optional || isDone(x)) : [];
     if (w?.ph.deload) deloads.add(w.key);
-    return `<a href="#day-${dk}" class="mc ${d.getMonth() !== mo - 1 ? 'out' : ''} ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''} ${w?.ph.deload ? 'deload' : ''}" aria-label="${fmtDate(d)}: ${esc(ss.map(x => x.title).join(', ') || 'Rest')}"><b>${d.getDate()}</b>${ss.map(x => `<span class="ev g-${x.kind} ${isDone(x) ? 'f' : x.status === 'skipped' ? 'x' : ''}">${ico(x.kind, 'xs')}<i>${esc(x.title)}</i></span>`).join('')}</a>`;
+    return `<a href="#day-${dk}" class="mc ${d.getMonth() !== mo - 1 ? 'out' : ''} ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''} ${w?.ph.deload ? 'deload' : ''}" aria-label="${fmtDate(d)}: ${esc(ss.map(x => x.title).join(', ') || 'Rest')}"><b>${d.getDate()}</b>${ss.map(x => `<span class="ev g-${x.kind} ${isDone(x) ? 'f' : x.status === 'skipped' ? 'x' : ''}">${ico(x.kind, 'xs')}<i>${esc(x.title)}</i>${isDone(x) ? '<em class="ck" aria-label="done">✓</em>' : ''}</span>`).join('')}</a>`;
   }).join('')}</div>`).join('');
   const cur = weekOf(now), warn = cur ? warnings(cur) : [], thisMonth = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
   const v = cur && volume(cur);
   return `<div class="wrap pad plan">${crumb('Plan', 'Month')}
     <div class="wkbar"><button class="btn ghost sq" data-a="mo" data-d="-1" aria-label="Previous month">‹</button><div><b>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</b><small>${deloads.size ? 'Deload: ' + [...deloads].map(k => 'week of ' + fmtShort(k)).join(', ') + ' (shaded)' : 'No deload this month'}</small></div><button class="btn ghost sq" data-a="mo" data-d="1" aria-label="Next month">›</button>${m !== thisMonth ? '<button class="btn sm ghost" data-a="mo" data-d="0">This month</button>' : ''}</div>
     ${warn.length ? `<details class="note warn"><summary>${warn.length} schedule note${warn.length > 1 ? 's' : ''} this week</summary><ul>${warn.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-    <div class="panel month"><div class="mh">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<span>${d}</span>`).join('')}</div>${grid}</div>
+    <div class="panel month"><div class="mh">${weekDays().map(d => `<span>${d.slice(0, 3)}</span>`).join('')}</div>${grid}</div>
     ${v ? `<p class="muted sm mono">This week: <span class="t-swim">${num(v.swim[1])} ${unitP()} swim</span> · <span class="t-bike">${fmtMin(v.bike[1])} bike</span> · <span class="t-run">${fmtMin(v.run[1])} run</span> · <span class="t-strength">${v.strength[1]} sets</span></p>` : ''}
     <p class="legend">${KINDS.map(k => `<span>${ico(k, 'xs')}${KIND[k]}</span>`).join('')}</p>
     <p class="muted sm">Faded workouts are still to do. Future weeks adjust as you train.</p>
@@ -492,6 +493,7 @@ function viewProgress() {
       <h2>Done this week</h2>
       ${KINDS.map(k => { const g = weekGoal(w, k); return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(g.did)} of ${num(g.plan)} ${UNIT(k)}</span><div class="bar"><i style="width:${Math.min(100, g.did / g.plan * 100)}%"></i></div></div>` : ''; }).join('')}
     </section></div>
+    ${Sync.state.hosted ? '<div id="host-progress"></div>' : ''}
     <section class="panel">
       <h2>Training hours per week</h2>
       ${chart(hoursBy, labels, { fmt: v => v.toFixed(1), label: 'Hours per sport per week', h: 190 })}
@@ -526,7 +528,8 @@ function viewPrefs() {
     </section>
     <section class="panel"><h2>Plan</h2>
       <div class="row">
-        <label class="fld"><span>Start week</span><input type="date" id="pf-start" value="${esc(st.start)}"></label>
+        <label class="fld"><span>Start day</span><input type="date" id="pf-start" value="${esc(st.start)}"></label>
+        ${Sync.state.hosted ? '' : weekStartField(st)}
         <label class="fld"><span>Deload every</span><select id="pf-deloadEvery">${[3, 4, 5].map(n => opt(n, st.deloadEvery, `${n} weeks`)).join('')}</select></label>
         <label class="fld"><span>Runs per week</span><select id="pf-runsPerWeek">${opt(3, st.runsPerWeek, '3 (easy, workout, brick)')}${opt(2, st.runsPerWeek, '2 (easy, brick)')}</select></label>
       </div>
@@ -570,7 +573,7 @@ function swapOptions(w, s) {
 function previewMove(w, apply) {
   const before = warnings(w), clone = JSON.parse(JSON.stringify(w)); apply(clone);
   const after = warnings(clone), added = after.filter(x => !before.includes(x)), gone = before.filter(x => !after.includes(x));
-  return `<div class="prev">${DAYS.map((d, i) => { const ss = daySess(clone, i); return `<div class="pd"><b>${d.slice(0, 3)}</b><small>${ss.map(s => `<span class="t-${s.kind}">${esc(s.title)}</span>`).join(' · ') || 'Rest'}</small></div>`; }).join('')}</div>
+  return `<div class="prev">${weekDays().map((d, i) => { const ss = daySess(clone, i); return `<div class="pd"><b>${d.slice(0, 3)}</b><small>${ss.map(s => `<span class="t-${s.kind}">${esc(s.title)}</span>`).join(' · ') || 'Rest'}</small></div>`; }).join('')}</div>
     ${added.length ? `<div class="note warn"><b>Heads up</b><ul>${added.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '<p class="note">No new conflicts.</p>'}
     ${gone.length ? `<div class="note"><b>Resolved</b><ul>${gone.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}`;
 }
@@ -584,15 +587,15 @@ function renderModal() {
   if (m.type === 'fit') {
     const [w, s] = findS(m.id), opts = swapOptions(w, s), shown = m.all ? opts : opts.slice(0, 4);
     html = `<h2>Swap ${esc(s.title)}</h2><p class="muted">Best fits first: no new schedule conflicts, both days stay 60–90 min, and similar length.</p>
-      <div class="list">${shown.map((x, i) => `<button class="srow opt g-${x.o.kind} ${m.pick === x.o.id ? 'sel' : ''}" data-a="fitpick" data-v="${x.o.id}">${ico(x.o.kind)}<span class="sx"><b>${esc(x.o.title)}${i === 0 && !m.all ? ' <em class="best">Best fit</em>' : ''}</b><small>${DAYS[x.o.day]} · ${fmtMin(x.o.min)} · ${intens(x.o)}</small><small class="${x.added.length ? 'bad' : 'good'}">${x.added.length ? esc(x.added[0]) : `No conflicts · ${DAY3[s.day]} ${fmtMin(x.t1)}, ${DAY3[x.o.day]} ${fmtMin(x.t2)}`}${x.past ? ' · earlier this week' : ''}</small></span></button>`).join('') || '<p class="muted">No other planned sessions this week to swap with.</p>'}</div>
+      <div class="list">${shown.map((x, i) => `<button class="srow opt g-${x.o.kind} ${m.pick === x.o.id ? 'sel' : ''}" data-a="fitpick" data-v="${x.o.id}">${ico(x.o.kind)}<span class="sx"><b>${esc(x.o.title)}${i === 0 && !m.all ? ' <em class="best">Best fit</em>' : ''}</b><small>${dayName(x.o.day)} · ${fmtMin(x.o.min)} · ${intens(x.o)}</small><small class="${x.added.length ? 'bad' : 'good'}">${x.added.length ? esc(x.added[0]) : `No conflicts · ${DAY3[s.day]} ${fmtMin(x.t1)}, ${DAY3[x.o.day]} ${fmtMin(x.t2)}`}${x.past ? ' · earlier this week' : ''}</small></span></button>`).join('') || '<p class="muted">No other planned sessions this week to swap with.</p>'}</div>
       ${!m.all && opts.length > 4 ? '<button class="lnk" data-a="fitall">Show all options</button>' : ''}
-      ${m.pick ? (() => { const o = w.sessions.find(x => x.id === m.pick); return `<p class="note">${esc(o.title)} moves to ${DAYS[s.day]}; ${esc(s.title)} moves to ${DAYS[o.day]}.</p>`; })() : ''}
+      ${m.pick ? (() => { const o = w.sessions.find(x => x.id === m.pick); return `<p class="note">${esc(o.title)} moves to ${dayName(s.day)}; ${esc(s.title)} moves to ${dayName(o.day)}.</p>`; })() : ''}
       <div class="acts"><button class="btn" data-a="fitconfirm" ${m.pick ? '' : 'disabled'}>Swap</button><button class="btn ghost" data-a="close">Cancel</button></div>`;
   } else if (m.type === 'move' || m.type === 'swap') {
     const [w, s] = m.type === 'move' ? findS(m.id) : [getWeek(m.k)];
     const from = m.type === 'move' ? s.day : m.d;
-    html = `<h2>${m.type === 'move' ? `Move ${esc(s.title)}` : `Swap ${DAYS[from]} with…`}</h2>
-      <div class="pick p7">${DAYS.map((d, i) => `<button data-a="day" data-v="${i}" aria-pressed="${m.to === i}" ${i === from ? 'disabled' : ''}>${d.slice(0, 3)}</button>`).join('')}</div>
+    html = `<h2>${m.type === 'move' ? `Move ${esc(s.title)}` : `Swap ${dayName(from)} with…`}</h2>
+      <div class="pick p7">${weekDays().map((d, i) => `<button data-a="day" data-v="${i}" aria-pressed="${m.to === i}" ${i === from ? 'disabled' : ''}>${d.slice(0, 3)}</button>`).join('')}</div>
       ${m.to != null ? previewMove(w, m.type === 'move' ? moveFn(m.id, m.to) : swapFn(from, m.to)) : '<p class="muted">Pick a day to preview the week. Nothing changes until you confirm.</p>'}
       <div class="acts"><button class="btn" data-a="confirm" ${m.to == null ? 'disabled' : ''}>Confirm</button><button class="btn ghost" data-a="close">Cancel</button></div>`;
   } else if (m.type === 'sub') {
@@ -679,6 +682,8 @@ function render(anim) {
   else if (h === 'prefs') html = viewPrefs();
   else { html = viewToday(); tab = 'today'; }
   main.innerHTML = html;
+  // A host may add its own parts to the page (Orbit's Garmin cards on Progress)
+  window.TEMPO_HOSTED?.rendered?.();
   if (anim) main.firstElementChild.classList.add('in-' + anim);
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + tab));
   statusBar();
@@ -739,14 +744,14 @@ document.addEventListener('click', e => {
   else if (a === 'fit') { ui.modal = { type: 'fit', id, pick: null, all: false }; ui.modal.pick = swapOptions(...findS(id))[0]?.o.id || null; renderModal(); }
   else if (a === 'fitpick') { ui.modal.pick = b.dataset.v; renderModal(); }
   else if (a === 'fitall') { ui.modal.all = true; renderModal(); }
-  else if (a === 'fitconfirm') { const [w, s] = findS(ui.modal.id), o = w.sessions.find(x => x.id === ui.modal.pick); pairFn(s.id, o.id)(w); commit(w); ui.modal = null; render(); toast(`${o.title} is now on ${DAYS[o.day]}`); }
+  else if (a === 'fitconfirm') { const [w, s] = findS(ui.modal.id), o = w.sessions.find(x => x.id === ui.modal.pick); pairFn(s.id, o.id)(w); commit(w); ui.modal = null; render(); toast(`${o.title} is now on ${dayName(o.day)}`); }
   else if (a === 'move') { ui.modal = { type: 'move', id, to: null }; renderModal(); }
   else if (a === 'swapday') { ui.modal = { type: 'swap', k: b.dataset.k, d: +b.dataset.d, to: null }; renderModal(); }
   else if (a === 'day') { ui.modal.to = +b.dataset.v; renderModal(); }
   else if (a === 'confirm') {
     const m = ui.modal;
-    if (m.type === 'move') { const [w] = findS(m.id); moveFn(m.id, m.to)(w); commit(w); toast(`Moved to ${DAYS[m.to]}`); }
-    else { const w = getWeek(m.k); swapFn(m.d, m.to)(w); commit(w); toast(`${DAYS[m.d]} and ${DAYS[m.to]} swapped`); }
+    if (m.type === 'move') { const [w] = findS(m.id); moveFn(m.id, m.to)(w); commit(w); toast(`Moved to ${dayName(m.to)}`); }
+    else { const w = getWeek(m.k); swapFn(m.d, m.to)(w); commit(w); toast(`${dayName(m.d)} and ${dayName(m.to)} swapped`); }
     ui.modal = null; render();
   }
   else if (a === 'sub') { ui.modal = { type: 'sub', id }; renderModal(); }
@@ -846,8 +851,18 @@ document.addEventListener('change', e => {
   }
 });
 
+// The day weeks start on. Inside Orbit it follows Orbit's setting instead.
+const weekStartField = st => `<label class="fld"><span>Weeks start on</span><select id="pf-weekStart"><option value="1" ${st.weekStart !== 0 ? 'selected' : ''}>Monday</option><option value="0" ${st.weekStart === 0 ? 'selected' : ''}>Sunday</option></select></label>`;
 function setSetting(f, v) {
-  if (f === 'start') { if (!v) return false; v = weekKeyOf(parseYmd(v)); }
+  // The plan starts on the day you pick, and workouts before it in that week are left out.
+  if (f === 'start') { if (!v) return false; v = ymd(parseYmd(v)); }
+  if (f === 'weekStart') {
+    v = +v === 0 ? 0 : 1;
+    if (v === (D.settings.weekStart === 0 ? 0 : 1)) return false;
+    D.settings.weekStart = v; D.t.core = Date.now();
+    realign(D); refreshFrom(curKey()); ui.month = null;
+    return true;
+  }
   if (f === 'deloadEvery' || f === 'runsPerWeek') v = +v;
   D.settings[f] = v; touch('core');
   if (['start', 'deloadEvery', 'runsPerWeek'].includes(f)) refreshFrom(curKey());
@@ -929,6 +944,8 @@ window.TempoApp = {
     }));
   },
   settings: () => ({ ...D.settings }),
+  // Orbit's week start: 0 Sunday, 1 Monday
+  setWeekStart(ws) { if (setSetting('weekStart', ws)) redraw(); },
   // The easier version Tempo offers on low-energy days ("Make easier")
   ease(id) { if (easeSession(id)) redraw(); },
   setSetting(f, v) { if (setSetting(f, v)) redraw(); },

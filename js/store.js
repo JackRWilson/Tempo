@@ -10,7 +10,7 @@ const STORE_KEY = 'tempo.v1';
 function defaults() {
   return {
     v: 4,
-    settings: { start: weekKeyOf(new Date()), wunit: 'lb', punit: 'm', maxHR: '', restHR: '', runsPerWeek: 3, deloadEvery: 4, setup: false },
+    settings: { start: todayKey(), weekStart: 1, wunit: 'lb', punit: 'm', maxHR: '', restHR: '', runsPerWeek: 3, deloadEvery: 4, setup: false },
     weeks: {}, checkins: {}, overrides: {}, exSubs: {}, t: {},
   };
 }
@@ -22,7 +22,7 @@ function loadLocal() {
   } catch (e) { /* storage unavailable */ }
   return defaults();
 }
-let D = loadLocal();
+let D = realign(loadLocal());
 let storageOk = true;
 
 // Told after every save: js/sync.js, and the dashboard when Tempo runs inside it.
@@ -62,7 +62,7 @@ function saveDerived() { remember(); persistLocal(); }
 // Replaces everything with a restored backup or a fresh start, on every device
 function replaceAll(d) {
   const now = Date.now();
-  D = { ...d, r: now, t: { core: now + 1 } };
+  D = realign({ ...d, r: now, t: { core: now + 1 } });
   for (const w of Object.values(D.weeks)) for (const s of w.sessions) if (isTouched(s)) D.t[s.id] = now + 1;
   saveDerived();
 }
@@ -108,7 +108,7 @@ function mergeData(mine, other, first) {
     }
     if (sessions.length) out.weeks[key] = { ...(a || b), act: !!(a?.act || b?.act), sessions };
   }
-  return out;
+  return realign(out);
 }
 // Does this copy hold a change the other one lacks?
 const isAhead = (mine, other) => (mine.r || 0) > (other.r || 0) || Object.entries(mine.t).some(([k, t]) => t > (other.t[k] || 0) && !/^\d{4}-\d\d-\d\d$/.test(k));
