@@ -944,6 +944,9 @@ window.TempoApp = {
     }));
   },
   settings: () => ({ ...D.settings }),
+  // This week's "How recovered do you feel?" (1 Fresh to 5 Drained, null until answered); null before the plan starts
+  recovery() { const w = D.settings.setup && ensureCurrent(); return w ? { week: w.key, answer: D.checkins[w.key]?.fatigue ?? null } : null; },
+  setRecovery(v) { const w = D.settings.setup && ensureCurrent(); if (!w || !(+v >= 1 && +v <= 5)) return; D.checkins[w.key] = { fatigue: +v }; touch('core'); redraw(); },
   // Orbit's week start: 0 Sunday, 1 Monday
   setWeekStart(ws) { if (setSetting('weekStart', ws)) redraw(); },
   // The easier version Tempo offers on low-energy days ("Make easier")
