@@ -285,6 +285,9 @@ main{container-type:inline-size}
 .wi b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none}
 .wi em{grid-column:1/-1;font:11px var(--mono);font-style:normal;color:var(--mut)}
 .wi .opt,.mc .ev .opt{display:inline-block;font-style:normal;padding:0 5px;border:1px solid var(--line);border-radius:3px;font:10px/1.5 var(--ui);color:var(--mut)}
+.gh{display:flex;align-items:center;justify-content:space-between;gap:10px}.gh h2{margin:0}
+.tot{display:flex;flex-wrap:wrap;justify-content:center;gap:0 5px;margin-top:auto;padding-top:4px;font:600 11px/1.4 var(--mono);color:var(--strong);text-align:center}
+.tot .xt{font-weight:400;color:var(--mut)}
 /* The month has room for the tag on wide screens; elsewhere optional workouts have a dashed outline */
 .mc .ev .opt{display:none;flex:none}
 .mc .ev.o{outline:1px dashed var(--mut);outline-offset:1px;border-radius:3px}
@@ -322,6 +325,12 @@ main{container-type:inline-size}
   .today .tcard .acts{margin-top:auto;padding-top:6px}
   .today .glance{flex:1 0 auto;display:flex;flex-direction:column;margin:14px 0 0}
   .today .wkcols{flex:1 1 auto}
+  /* Plan and Progress use the whole width, and the month the whole height */
+  .plan,.prog{max-width:none}
+  .plan{display:flex;flex-direction:column;min-height:100%;box-sizing:border-box}
+  .plan .month{flex:1 0 auto;display:flex;flex-direction:column}
+  .plan .mw{flex:1 0 auto}
+  .plan>p:last-child{margin-bottom:0}
 }
 @container (min-width:640px){
   .pg-trends{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -349,6 +358,8 @@ main{container-type:inline-size}
   .wc>small{text-align:left;padding-top:4px}
   .wc>.wi,.wc>.rest{grid-column:2}
   .wc .rest{text-align:left;margin-top:0;padding-top:4px}
+  .wc>.tot{grid-column:2;justify-content:flex-end;padding:0 5px}
+  .mc .tot{font-size:10px}.mc .tot .xt{display:none}
   .wi{grid-template-columns:auto minmax(0,1fr) auto}
   .wi b{display:block}
   .wi em{grid-column:auto}

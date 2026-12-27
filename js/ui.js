@@ -13,7 +13,7 @@ const ICON = {
   mobility: '<circle cx="12" cy="4" r="2"/><path d="M3 9.5c3 1 6 1.5 9 1.5s6-.5 9-1.5M12 11v4l-4 6M12 15l4 6"/>',
 };
 const ico = (k, cls = '') => `<span class="ico c-${k} ${cls}" title="${KIND[k]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg></span>`;
-const ui = { month: null, modal: null, peek: {}, charts: [], lift: null, logOpen: {} };
+const ui = { month: null, modal: null, peek: {}, charts: [], lift: null, logOpen: {}, ahead: false };
 
 // ---------- data helpers ----------
 const curKey = () => weekKeyOf(new Date());
@@ -110,7 +110,7 @@ function viewToday() {
     </div><div class="col-side">
     ${tomorrow()}
     </div></div>
-    ${weekGlance(w)}
+    ${weekGlance(ui.ahead ? getWeek(ymd(addDays(parseYmd(w.key), 7))) : w)}
   </div>`;
 }
 const GEAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -173,13 +173,19 @@ function fitToday() {
     for (let n = l.n; n < l.max;) { l.show(++n); if (over(el)) { l.show(n - 1); break; } }
   }
 }
-// This week along the bottom: each day's workouts, and how far along each sport is
+// How long a day's workouts are planned to take, under them. Optional mobility isn't in the total, so it's named apart.
+function dayTime(w, i) {
+  const t = dayTotal(w, i), all = w.sessions.filter(x => x.day === i && x.status !== 'skipped').reduce((n, x) => n + x.min, 0);
+  if (!all) return '';
+  return `<span class="tot">${t ? `<span>${fmtMin(t)}</span>` : ''}${all > t ? `<span class="xt">${t ? '+ ' : ''}${fmtMin(all - t)} optional</span>` : ''}</span>`;
+}
+// This week along the bottom, or next week: each day's workouts, and how far along each sport is
 function weekGlance(w) {
   const tk = todayKey();
-  return `<section class="panel glance"><h2><a href="#plan">This week</a> <small>${fmtDate(dateOf(w, 0), { month: 'short', day: 'numeric' })} to ${fmtDate(dateOf(w, 6), { month: 'short', day: 'numeric' })}</small></h2>
+  return `<section class="panel glance"><div class="gh"><h2><a href="#plan">${ui.ahead ? 'Next week' : 'This week'}</a> <small>${fmtDate(dateOf(w, 0), { month: 'short', day: 'numeric' })} to ${fmtDate(dateOf(w, 6), { month: 'short', day: 'numeric' })}</small></h2><button class="btn ghost sm" data-a="ahead">${ui.ahead ? '‹ This week' : 'Next week ›'}</button></div>
     <div class="wkcols">${weekDays().map((dn, i) => {
       const d = dateOf(w, i), dk = ymd(d), ss = daySess(w, i);
-      return `<a class="wc ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''}" href="#day-${dk}"><small>${esc(dn.slice(0, 3))} ${d.getDate()}</small>${ss.length ? ss.map(x => `<span class="wi g-${x.kind} st-${x.status} ${!isDone(x) && x.status !== 'skipped' && dk < tk ? 'miss' : ''}">${ico(x.kind, 'xs')}<b>${esc(x.title)}</b><em>${isDone(x) ? '✓' : x.status === 'skipped' ? 'Skipped' : esc(amount(x))}${x.optional ? ' <i class="opt">Optional</i>' : ''}</em></span>`).join('') : '<em class="rest">Rest</em>'}</a>`;
+      return `<a class="wc ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''}" href="#day-${dk}"><small>${esc(dn.slice(0, 3))} ${d.getDate()}</small>${ss.length ? ss.map(x => `<span class="wi g-${x.kind} st-${x.status} ${!isDone(x) && x.status !== 'skipped' && dk < tk ? 'miss' : ''}">${ico(x.kind, 'xs')}<b>${esc(x.title)}</b><em>${isDone(x) ? '✓' : x.status === 'skipped' ? 'Skipped' : esc(amount(x))}${x.optional ? ' <i class="opt">Optional</i>' : ''}</em></span>`).join('') : '<em class="rest">Rest</em>'}${dayTime(w, i)}</a>`;
     }).join('')}</div>
     <div class="goals">${KINDS.map(k => { const g = weekGoal(w, k); return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(g.did)} of ${num(g.plan)} ${UNIT(k)}</span><div class="bar"><i style="width:${Math.min(100, g.did / g.plan * 100)}%"></i></div></div>` : ''; }).join('')}</div>
   </section>`;
@@ -206,7 +212,7 @@ function viewPlan() {
   const grid = rows.map(s => `<div class="mw ${ymd(s) === thisRow ? 'cur' : ''}">${[0, 1, 2, 3, 4, 5, 6].map(i => {
     const d = addDays(s, i), dk = ymd(d), w = weekOf(d), ss = w ? daySess(w, dayIdx(d)) : [];
     if (w?.ph.deload) deloads.add(w.key);
-    return `<a href="#day-${dk}" class="mc ${d.getMonth() !== mo - 1 ? 'out' : ''} ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''} ${w?.ph.deload ? 'deload' : ''}" aria-label="${fmtDate(d)}: ${esc(ss.map(x => x.title + (x.optional ? ' (optional)' : '')).join(', ') || 'Rest')}"><b>${d.getDate()}</b>${ss.map(x => `<span class="ev g-${x.kind} ${isDone(x) ? 'f' : x.status === 'skipped' ? 'x' : ''} ${x.optional ? 'o' : ''}">${ico(x.kind, 'xs')}<i>${esc(x.title)}</i>${x.optional ? '<em class="opt">Optional</em>' : ''}${isDone(x) ? '<em class="ck" aria-label="done">✓</em>' : ''}</span>`).join('')}</a>`;
+    return `<a href="#day-${dk}" class="mc ${d.getMonth() !== mo - 1 ? 'out' : ''} ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''} ${w?.ph.deload ? 'deload' : ''}" aria-label="${fmtDate(d)}: ${esc(ss.map(x => x.title + (x.optional ? ' (optional)' : '')).join(', ') || 'Rest')}"><b>${d.getDate()}</b>${ss.map(x => `<span class="ev g-${x.kind} ${isDone(x) ? 'f' : x.status === 'skipped' ? 'x' : ''} ${x.optional ? 'o' : ''}">${ico(x.kind, 'xs')}<i>${esc(x.title)}</i>${x.optional ? '<em class="opt">Optional</em>' : ''}${isDone(x) ? '<em class="ck" aria-label="done">✓</em>' : ''}</span>`).join('')}${w ? dayTime(w, dayIdx(d)) : ''}</a>`;
   }).join('')}</div>`).join('');
   const cur = weekOf(now), warn = cur ? warnings(cur) : [], thisMonth = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
   const v = cur && volume(cur);
@@ -518,7 +524,7 @@ function viewProgress() {
   const recov = keys.map(k => D.checkins[k]?.fatigue ? 6 - D.checkins[k].fatigue : null);
   const feelW = keys.map(k => avg(doneIn(k).map(x => +x.s.log?.feel).filter(Boolean)));
   const rpeW = keys.map(k => { const v = avg(doneIn(k).map(x => +x.s.log?.rpe).filter(Boolean)); return v == null ? null : v / 2; });
-  return `<div class="wrap pad">
+  return `<div class="wrap pad prog">
     ${crumb('Progress')}
     <h1>This week</h1>
     <p class="muted">${fmtShort(w.key)} – ${fmtShort(weekEnd(w.key))} · ${esc(phaseLabel(w.ph))}</p>
@@ -746,7 +752,7 @@ let lastHash = location.hash;
 addEventListener('hashchange', () => {
   if (location.hash === lastHash) return;
   const dir = direction(lastHash.slice(1) || 'today', location.hash.slice(1) || 'today');
-  lastHash = location.hash; ui.modal = null;
+  lastHash = location.hash; ui.modal = null; ui.ahead = false;
   render(dir); main.scrollTop = 0; main.focus({ preventScroll: true });
 });
 const go = hash => { if (location.hash === '#' + hash) render(); else location.hash = hash; };
@@ -771,6 +777,7 @@ document.addEventListener('click', e => {
   const a = b.dataset.a, id = b.dataset.id;
   e.preventDefault();
   if (a === 'mo') { const n = new Date(), [y, m] = (ui.month || `${n.getFullYear()}-${n.getMonth() + 1}`).split('-').map(Number), d = +b.dataset.d, x = d ? new Date(y, m - 1 + d, 1) : n; ui.month = `${x.getFullYear()}-${pad(x.getMonth() + 1)}`; render(d < 0 ? 'left' : 'right'); }
+  else if (a === 'ahead') { ui.ahead = !ui.ahead; render(); main.querySelector('[data-a="ahead"]')?.focus({ preventScroll: true }); }
   else if (a === 'plan-to') { const d = parseYmd(b.dataset.k); ui.month = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; location.hash = 'plan'; }
   else if (a === 'setup-done') { D.settings.setup = true; touch('core'); render(); }
   else if (a === 'logopen') { ui.logOpen[id] = true; render(); document.getElementById('log')?.scrollIntoView({ block: 'start' }); }
@@ -984,7 +991,7 @@ window.TempoApp = {
     const w = k < curKey() ? D.weeks[k] : getWeek(k);
     return !w ? [] : daySess(w, dayIdx(day)).filter(s => s.status !== 'skipped').map(s => ({
       id: s.id, kind: s.kind, title: s.title, done: isDone(s), optional: !!s.optional,
-      minutes: (isDone(s) && +s.log?.min) || s.min, amount: amount(s), steps: steps(w, s),
+      minutes: (isDone(s) && +s.log?.min) || s.min, planned: s.min, amount: amount(s), steps: steps(w, s),
       intensity: s.int, eased: s.mod === 'easier',
     }));
   },
