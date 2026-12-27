@@ -173,6 +173,7 @@ h2 .ico{width:28px;height:28px}h2 .ico svg{width:17px;height:17px}
 
 /* day / workout */
 .back{display:inline-block;text-decoration:none;color:var(--accent);padding:4px 0;margin-bottom:4px;font-size:14px}
+.daynav{float:right;display:flex;gap:6px}.daynav span{opacity:.35}
 .sess{border-left:3px solid var(--k)}
 .sess header{display:flex;gap:12px;align-items:center;margin-bottom:6px}
 .sess header>div{flex:1}.sess h2{margin:0}.sess header small{color:var(--mut);font-size:13px}

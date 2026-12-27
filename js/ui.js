@@ -233,7 +233,12 @@ function viewDay(dk) {
   const d = parseYmd(dk), w = phaseFor(weekKeyOf(d), D) ? getWeek(weekKeyOf(d)) : null;
   if (!w) return `<div class="wrap pad"><a class="back" href="#plan">‹ Plan</a><p>No plan for this date.</p></div>`;
   const di = dayIdx(d), ss = daySess(w, di);
+  const step = (n, name, mark) => {
+    const x = addDays(d, n);
+    return phaseFor(weekKeyOf(x), D) ? `<a class="btn ghost sm sq" href="#day-${ymd(x)}" aria-label="${name}, ${fmtDate(x)}" title="${fmtDate(x)}">${mark}</a>` : `<span class="btn ghost sm sq" aria-hidden="true">${mark}</span>`;
+  };
   return `<div class="wrap pad narrow">
+    <nav class="daynav" aria-label="Other days">${step(-1, 'Previous day', '‹')}${step(1, 'Next day', '›')}</nav>
     ${crumb('Plan', fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' }))}
     <a class="back" href="#plan" data-a="plan-to" data-k="${w.key}">‹ Plan</a>
     <h1>${fmtDate(d)}</h1>
@@ -750,6 +755,7 @@ function direction(from, to) {
   const depth = h => h.startsWith('w-') ? 2 : h.startsWith('day-') ? 1 : 0, a = depth(from), b = depth(to);
   if (a !== b) return b > a ? 'open' : 'back';
   if (b === 2) return (findS(to.slice(2))[1]?.ord ?? 0) >= (findS(from.slice(2))[1]?.ord ?? 0) ? 'right' : 'left';
+  if (b === 1) return to >= from ? 'right' : 'left'; // day-2026-12-24: dates sort as text
   return TABS.indexOf(to) >= TABS.indexOf(from) ? 'right' : 'left';
 }
 let lastHash = location.hash;
