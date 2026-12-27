@@ -271,6 +271,7 @@ figure{margin:0}
 main{container-type:inline-size}
 .today .peek{display:none}
 .peek{margin:10px 0 2px;padding:0 0 0 18px;font-size:14px;color:var(--mut);display:grid;gap:3px}
+.peek li[hidden]{display:none}.peek li{min-width:0}.peek{grid-template-columns:minmax(0,1fr)}
 .peek b{color:var(--strong);font-weight:600}.peek .more{list-style:none;margin-left:-18px}
 .glance{margin-top:18px}
 .glance h2 a{text-decoration:none}.glance h2 small{font:13px var(--ui);color:var(--mut)}
@@ -299,15 +300,20 @@ main{container-type:inline-size}
   .mc .ev{justify-content:flex-start}.mc .ev i{display:block}.wi b{display:block}
   .today .tmrw{margin-top:0;padding-top:0;border-top:0}
 }
-/* Today fills the screen: the workouts keep their size until there are too many, then their steps give way; this week takes the rest */
+/* Today fills the screen: the workouts keep their size until there are too many, then their steps are shortened; this week takes the rest */
 @container (min-width:880px){
   .today{display:flex;flex-direction:column;height:100%;min-height:560px;box-sizing:border-box}
   .today .cols{flex:0 1 auto;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
   .today .col-main,.today .col-side,.today .tmrw{display:flex;flex-direction:column;gap:10px;min-height:0}
   .today .col-main>p,.today .tmrw>p{margin:0}
   .today .col-side>.tmrw{flex:1 1 auto}
-  .today .tcard{flex:0 1 auto;min-height:104px;display:flex;flex-direction:column;overflow:hidden;margin:0}
-  .today .tcard .peek{flex:0 1 auto;min-height:0;overflow:hidden;padding-bottom:6px;-webkit-mask-image:linear-gradient(#000 calc(100% - 6px),transparent);mask-image:linear-gradient(#000 calc(100% - 6px),transparent)}
+  /* What doesn't fit is left out a whole line at a time (fitToday in ui.js) */
+  .today .tcard{flex:0 0 auto;min-height:104px;display:flex;flex-direction:column;margin:0}
+  .today .snug .peek li>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .today .snug .tcard{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto;column-gap:12px;align-content:start}
+  .today .snug .tcard>:not(.peek,.acts,.cover){grid-column:1/-1}
+  .today .snug .tcard .acts{grid-column:2;align-self:end;margin-top:0}
+  .today.tall{height:auto;min-height:100%}
   .today .tcard .acts{margin-top:auto;padding-top:6px}
   .today .glance{flex:1 0 auto;display:flex;flex-direction:column;margin:14px 0 0}
   .today .wkcols{flex:1 1 auto}

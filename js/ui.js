@@ -129,7 +129,45 @@ function peek(w, s) {
   const st = steps(w, s), l = s.log || {};
   const did = !isDone(s) ? [] : [+l.min ? fmtMin(+l.min) : '', okHR(l.hr) ? `${Math.round(+l.hr)} bpm avg` : '',
     s.kind === 'swim' && +l.dist ? `${num(+l.dist)} ${unitP()}` : '', +l.rpe ? `effort ${l.rpe}/10` : ''].filter(Boolean);
-  return `${did.length ? `<p class="did">Logged · ${did.join(' · ')}</p>` : ''}<ol class="peek">${st.slice(0, 6).map(x => `<li><b>${esc(x.name)}</b> <span>${esc(x.detail)}</span></li>`).join('')}${st.length > 6 ? `<li class="more">and ${st.length - 6} more</li>` : ''}</ol>`;
+  return `${did.length ? `<p class="did">Logged · ${did.join(' · ')}</p>` : ''}<ol class="peek">${st.slice(0, 6).map(x => `<li><div><b>${esc(x.name)}</b> <span>${esc(x.detail)}</span></div></li>`).join('')}<li class="more" data-of="${st.length}" ${st.length > 6 ? '' : 'hidden'}>and ${st.length - 6} more</li></ol>`;
+}
+/* On wide screens Today fits the window. When a column has more workouts than room, its steps go to one line
+   each, then the longest lists end early with "and 3 more": whole lines only, nothing is ever cut through.
+   Every workout keeps a step; if even that is too much, the page scrolls instead. */
+function fitToday() {
+  const page = main.querySelector('.today'), cols = page?.querySelector('.cols');
+  if (!cols || !main.clientHeight) return;
+  page.classList.remove('tall');
+  const wide = getComputedStyle(cols).display === 'grid';
+  const columns = [...page.querySelectorAll('.col-main,.tmrw')].map(el => {
+    el.classList.remove('snug');
+    const lists = [...el.querySelectorAll('.peek')].map(p => {
+      const li = [...p.querySelectorAll('li:not(.more)')], more = p.querySelector('.more'), of = +more.dataset.of;
+      const list = { n: li.length, max: li.length, show(n) { list.n = n; li.forEach((x, i) => { x.hidden = i >= n; }); more.hidden = n >= of; more.textContent = `and ${of - n} more`; } };
+      list.show(list.max);
+      return list;
+    });
+    return { el, lists };
+  });
+  if (!wide) return;
+  const over = el => el.scrollHeight > el.clientHeight + 1;
+  for (const { el } of columns) if (over(el)) el.classList.add('snug');
+  for (const { el, lists } of columns) {
+    while (over(el)) {
+      const long = lists.filter(l => l.n > 1).sort((a, b) => b.n - a.n)[0];
+      if (!long) break;
+      long.show(long.n - 1);
+    }
+  }
+  if (columns.some(c => over(c.el))) {
+    page.classList.add('tall');
+    for (const l of columns.flatMap(c => c.lists)) l.show(l.max > 4 ? 3 : l.max);
+    return;
+  }
+  // Room left by a longer line that went may still take a shorter one, or a list's last step in place of "and 1 more"
+  for (const { el, lists } of columns) for (const l of lists) {
+    for (let n = l.n; n < l.max;) { l.show(++n); if (over(el)) { l.show(n - 1); break; } }
+  }
 }
 // This week along the bottom: each day's workouts, and how far along each sport is
 function weekGlance(w) {
@@ -684,12 +722,15 @@ function render(anim) {
   main.innerHTML = html;
   // A host may add its own parts to the page (Orbit's Garmin cards on Progress)
   window.TEMPO_HOSTED?.rendered?.();
+  fitToday();
   if (anim) main.firstElementChild.classList.add('in-' + anim);
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + tab));
   statusBar();
   drawCharts();
   renderModal();
 }
+new ResizeObserver(fitToday).observe(main); // also when a host puts the page on screen
+document.fonts?.ready.then(fitToday);
 const TABS = ['today', 'plan', 'progress', 'prefs'];
 function direction(from, to) {
   const depth = h => h.startsWith('w-') ? 2 : h.startsWith('day-') ? 1 : 0, a = depth(from), b = depth(to);
@@ -798,7 +839,7 @@ document.addEventListener('click', e => {
   }
   else if (a === 'import-open') { $('#data-x').innerHTML = `<label class="fld"><span>Paste a backup</span><textarea id="imp" rows="4"></textarea></label><button class="btn" data-a="import">Restore</button>`; }
   else if (a === 'import') {
-    try { const d = JSON.parse($('#imp').value); if (!d.settings || !d.weeks) throw 0; const base = defaults(); replaceAll({ ...base, ...d, settings: { ...base.settings, ...d.settings, setup: true } }); migrate(); touch('core'); toast('Restored'); render(); }
+    try { const d = JSON.parse($('#imp').value); if (!d.settings || !d.weeks) throw 0; replaceAll(withDefaults({ ...d, settings: { ...d.settings, setup: true } })); migrate(); touch('core'); toast('Restored'); render(); }
     catch (er) { toast('That does not look like a backup from Tempo'); }
   }
   else if (a === 'signin') { toast('Opening Google…'); Sync.signIn().catch(() => toast('Could not reach Google. Check your connection.')); }
@@ -859,12 +900,12 @@ function setSetting(f, v) {
   if (f === 'weekStart') {
     v = +v === 0 ? 0 : 1;
     if (v === (D.settings.weekStart === 0 ? 0 : 1)) return false;
-    D.settings.weekStart = v; D.t.core = Date.now();
+    D.settings.weekStart = v; D.t[setKey(f)] = Date.now();
     realign(D); refreshFrom(curKey()); ui.month = null;
     return true;
   }
   if (f === 'deloadEvery' || f === 'runsPerWeek') v = +v;
-  D.settings[f] = v; touch('core');
+  D.settings[f] = v; touch(setKey(f));
   if (['start', 'deloadEvery', 'runsPerWeek'].includes(f)) refreshFrom(curKey());
   return true;
 }

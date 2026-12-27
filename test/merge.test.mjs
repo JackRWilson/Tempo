@@ -19,7 +19,7 @@ function device(initial) {
       session: i => D.weeks[key].sessions[i],
       done(i, min = 30) { const s = D.weeks[key].sessions[i]; s.status = 'done'; s.log = { min }; saveWeek(D.weeks[key]) },
       undo(i) { const s = D.weeks[key].sessions[i]; s.status = 'planned'; s.log = null; saveWeek(D.weeks[key]) },
-      set(name, value) { D.settings[name] = value; touch('core') },
+      set(name, value) { D.settings[name] = value; touch(setKey(name)) },
       override(v) { if (v) D.overrides[key] = v; else delete D.overrides[key]; touch('core') },
       checkin(k, v) { D.checkins[k] = { fatigue: v }; touch('core') },
       reset() { replaceAll(defaults()) },
@@ -103,6 +103,26 @@ test('settings and check-ins', () => {
   assert.equal(a.data.settings.wunit, 'kg')
   assert.deepEqual(Object.keys(a.data.checkins).sort(), ['2026-01-05', '2026-01-12'])
   b.merge(a); assert.deepEqual(b.data.overrides, a.data.overrides)
+})
+
+test('a device that has not caught up cannot undo a setting by changing something else', () => {
+  const [a, b] = pair()
+  a.set('punit', 'm'); b.set('weekStart', 0); b.checkin('2026-01-12', 4)
+  for (const d of [copy(a).merge(b), copy(b).merge(a)]) {
+    assert.equal(d.data.settings.punit, 'm')
+    assert.equal(d.data.settings.weekStart, 0)
+  }
+  a.merge(b); b.merge(a); assert.ok(!a.ahead(b) && !b.ahead(a))
+})
+
+test('pools are in yards until metres is chosen', () => {
+  const old = device(); old.setUp(); old.data.settings.punit = 'm'
+  const now = copy(old)
+  assert.equal(now.data.settings.punit, 'yd')
+  now.merge(old); assert.equal(now.data.settings.punit, 'yd')
+  now.set('punit', 'm')
+  assert.equal(copy(now).data.settings.punit, 'm')
+  assert.equal(copy(old).merge(now).data.settings.punit, 'm')
 })
 
 test('a day that has arrived keeps its workouts when the plan is worked out again', () => {
