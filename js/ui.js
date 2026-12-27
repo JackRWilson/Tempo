@@ -92,28 +92,31 @@ function setupCard() {
     </div>
     <button class="btn" data-a="setup-done">Start training</button></section>`;
 }
+const GEAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>';
+// A page's top: its title and way back, which a host can keep at the top of a phone's screen as one bar. The host's
+// own gear is part of it there, so the two always move together.
+const top_ = html => `<div class="top">${html}${Sync.state.hosted ? `<a class="topgear" href="#prefs" aria-label="Settings">${GEAR}</a>` : ''}</div>`;
 function viewToday() {
   const w = ensureCurrent();
   const head = crumb('Today') + `<p class="eyebrow">${fmtDate(new Date())}</p>`;
-  if (!D.settings.setup) return `<div class="wrap pad narrow">${head}<h1>Welcome</h1>${setupCard()}</div>`;
-  if (!w) return `<div class="wrap pad narrow">${head}<h1>Starts ${fmtDate(parseYmd(D.settings.start), { month: 'long', day: 'numeric' })}</h1><p class="muted">Change the start day in <a href="#prefs">Settings</a>.</p></div>`;
+  if (!D.settings.setup) return `<div class="wrap pad narrow">${head}${top_('<h1>Welcome</h1>')}${setupCard()}</div>`;
+  if (!w) return `<div class="wrap pad narrow">${head}${top_(`<h1>Starts ${fmtDate(parseYmd(D.settings.start), { month: 'long', day: 'numeric' })}</h1>`)}<p class="muted">Change the start day in <a href="#prefs">Settings</a>.</p></div>`;
   const di = dayIdx(new Date()), ss = daySess(w, di);
   // The headline says where the day stands; the block, week and time sit under it as pills.
   const left = ss.filter(s => !isDone(s) && s.status !== 'skipped').length;
   const title = !ss.length ? 'Rest day' : !left ? 'Done for today' : `${left} workout${left > 1 ? 's' : ''} left`;
   const pills = [...phaseLabel(w.ph).split(' · '), ...(ss.length ? [`${fmtMin(dayTotal(w, di))} total`] : [])];
   return `<div class="wrap pad today">${crumb('Today')}
-    <h1>${title}</h1>
+    ${top_(`<h1>${title}</h1>`)}
     <div class="cols"><div class="col-main">
     <p class="tpills">${pills.map(p => `<span>${esc(p)}</span>`).join('')}</p>
     ${!ss.length ? '<p class="panel">Nothing scheduled. Easy walk, stretch, sleep well.</p>' : ss.map(s => tcard(w, s, todayKey(), true)).join('')}
     </div><div class="col-side">
     ${tomorrow()}
     </div></div>
-    ${weekGlance(ui.ahead ? getWeek(ymd(addDays(parseYmd(w.key), 7))) : w)}
+    ${glance(w)}
   </div>`;
 }
-const GEAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>';
 // One workout as a card: what it is, its first steps, and what you can do with it
 function tcard(w, s, dk, swap) {
   return `<article class="panel tcard g-${s.kind} st-${s.status}">
@@ -190,6 +193,7 @@ function weekGlance(w) {
     <div class="goals">${KINDS.map(k => { const g = weekGoal(w, k); return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(g.did)} of ${num(g.plan)} ${UNIT(k)}</span><div class="bar"><i style="width:${Math.min(100, g.did / g.plan * 100)}%"></i></div></div>` : ''; }).join('')}</div>
   </section>`;
 }
+const glance = w => weekGlance(ui.ahead ? getWeek(ymd(addDays(parseYmd(w.key), 7))) : w);
 // Tomorrow's workouts, as full cards like today's (may fall in next week)
 function tomorrow() {
   const d = addDays(new Date(), 1), k = weekKeyOf(d);
@@ -217,7 +221,7 @@ function viewPlan() {
   const cur = weekOf(now), warn = cur ? warnings(cur) : [], thisMonth = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
   const v = cur && volume(cur);
   return `<div class="wrap pad plan">${crumb('Plan', 'Month')}
-    <div class="wkbar"><button class="btn ghost sq" data-a="mo" data-d="-1" aria-label="Previous month">‹</button><div><b>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</b><small>${deloads.size ? 'Deload: ' + [...deloads].map(k => 'week of ' + fmtShort(k)).join(', ') + ' (shaded)' : 'No deload this month'}</small></div>${m !== thisMonth ? '<button class="btn sm ghost" data-a="mo" data-d="0">This month</button>' : ''}<button class="btn ghost sq" data-a="mo" data-d="1" aria-label="Next month">›</button></div>
+    ${top_(`<div class="wkbar"><button class="btn ghost sq" data-a="mo" data-d="-1" aria-label="Previous month">‹</button><div><b>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</b><small>${deloads.size ? 'Deload: ' + [...deloads].map(k => 'week of ' + fmtShort(k)).join(', ') + ' (shaded)' : 'No deload this month'}</small></div>${m !== thisMonth ? '<button class="btn sm ghost" data-a="mo" data-d="0">This month</button>' : ''}<button class="btn ghost sq" data-a="mo" data-d="1" aria-label="Next month">›</button></div>`)}
     ${warn.length ? `<details class="note warn"><summary>${warn.length} schedule note${warn.length > 1 ? 's' : ''} this week</summary><ul>${warn.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     <div class="panel month"><div class="mh">${weekDays().map(d => `<span>${d.slice(0, 3)}</span>`).join('')}</div>${grid}</div>
     ${v ? `<p class="muted sm mono">This week: <span class="t-swim">${num(v.swim[1])} ${unitP()} swim</span> · <span class="t-bike">${fmtMin(v.bike[1])} bike</span> · <span class="t-run">${fmtMin(v.run[1])} run</span> · <span class="t-strength">${v.strength[1]} sets</span></p>` : ''}
@@ -238,10 +242,10 @@ function viewDay(dk) {
     return phaseFor(weekKeyOf(x), D) ? `<a class="btn ghost sm sq" href="#day-${ymd(x)}" aria-label="${name}, ${fmtDate(x)}" title="${fmtDate(x)}">${mark}</a>` : `<span class="btn ghost sm sq" aria-hidden="true">${mark}</span>`;
   };
   return `<div class="wrap pad narrow">
-    <nav class="daynav" aria-label="Other days">${step(-1, 'Previous day', '‹')}${step(1, 'Next day', '›')}</nav>
     ${crumb('Plan', fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' }))}
+    ${top_(`<nav class="daynav" aria-label="Other days">${step(-1, 'Previous day', '‹')}${step(1, 'Next day', '›')}</nav>
     <a class="back" href="#plan" data-a="plan-to" data-k="${w.key}">‹ Plan</a>
-    <h1>${fmtDate(d)}</h1>
+    <h1>${fmtDate(d)}</h1>`)}
     <p class="muted">${esc(phaseLabel(w.ph))} · ${fmtMin(dayTotal(w, di))} · in recommended order · <button class="lnk" data-a="swapday" data-k="${w.key}" data-d="${di}">Swap whole day</button></p>
     ${ss.map((s, i) => `
     <article class="panel sess g-${s.kind} st-${s.status}">
@@ -284,7 +288,7 @@ function viewWorkout(id) {
   const open = ui.logOpen[s.id] || isDone(s) || ['min', 'hr', 'dist', 'rpe', 'feel', 'notes'].some(f => s.log?.[f]);
   return `<div class="wrap pad narrow">
     ${crumb(fmtDate(dateOf(w, s.day), { weekday: 'long' }), s.title)}
-    <a class="back big" href="#today">‹ Today</a>
+    ${top_('<a class="back big" href="#today">‹ Today</a>')}
     <header class="wh g-${s.kind}">${ico(s.kind, 'lg')}<div><h1>${esc(s.title)}</h1><p>${esc(s.purpose)}</p></div></header>
     <div class="metrics">
       <div><small>Duration</small><b>${fmtMin(s.min)}</b></div>
@@ -518,7 +522,7 @@ function analysis(keys) {
 function viewProgress() {
   const w = ensureCurrent();
   ui.charts = [];
-  if (!w) return `<div class="wrap pad">${crumb('Progress')}<h1>Progress</h1><p class="muted">Your plan has not started yet.</p></div>`;
+  if (!w) return `<div class="wrap pad">${crumb('Progress')}${top_('<h1>Progress</h1>')}<p class="muted">Your plan has not started yet.</p></div>`;
   const keys = weekKeysBack(NW), k4 = keys.slice(-4), all = w.sessions, done = all.filter(isDone);
   const hours = done.reduce((a, s) => a + mins(s), 0) / 60, hoursPlan = all.reduce((a, s) => a + s.min, 0) / 60;
   const rpe = avg(done.map(s => +s.log?.rpe).filter(Boolean)), feelAll = avg(done.map(s => +s.log?.feel).filter(Boolean));
@@ -535,7 +539,7 @@ function viewProgress() {
   const rpeW = keys.map(k => { const v = avg(doneIn(k).map(x => +x.s.log?.rpe).filter(Boolean)); return v == null ? null : v / 2; });
   return `<div class="wrap pad prog">
     ${crumb('Progress')}
-    <h1>This week</h1>
+    ${top_('<h1>This week</h1>')}
     <p class="muted">${fmtShort(w.key)} – ${fmtShort(weekEnd(w.key))} · ${esc(phaseLabel(w.ph))}</p>
     <div class="kpis strip">
       <div><small>Sessions</small><b>${done.length}<em>/${all.length}</em></b></div>
@@ -573,7 +577,7 @@ function viewProgress() {
 function viewPrefs() {
   const st = D.settings;
   const opt = (v, cur, label) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${label}</option>`;
-  return `<div class="wrap pad narrow">${crumb('Settings')}<h1>Settings</h1>
+  return `<div class="wrap pad narrow">${crumb('Settings')}${top_('<h1>Settings</h1>')}
     ${Sync.state.hosted ? '' : `<section class="panel"><h2>Units and heart rate</h2>
       <div class="row">
         <label class="fld"><span>Weights</span><select id="pf-wunit">${opt('lb', st.wunit, 'Pounds (lb)')}${opt('kg', st.wunit, 'Kilograms (kg)')}</select></label>
@@ -787,7 +791,21 @@ document.addEventListener('click', e => {
   const a = b.dataset.a, id = b.dataset.id;
   e.preventDefault();
   if (a === 'mo') { const n = new Date(), [y, m] = (ui.month || `${n.getFullYear()}-${n.getMonth() + 1}`).split('-').map(Number), d = +b.dataset.d, x = d ? new Date(y, m - 1 + d, 1) : n; ui.month = `${x.getFullYear()}-${pad(x.getMonth() + 1)}`; render(d < 0 ? 'left' : 'right'); }
-  else if (a === 'ahead') { ui.ahead = !ui.ahead; render(); main.querySelector('[data-a="ahead"]')?.focus({ preventScroll: true }); }
+  else if (a === 'ahead') { 
+    // Only this box is replaced and the page stays where it was: iPhones can jump to the top when a page is drawn again
+    const at = main.scrollTop, page = main.firstElementChild;
+    ui.ahead = !ui.ahead;
+    main.querySelector('.glance').outerHTML = glance(ensureCurrent());
+    fitToday();
+    main.querySelector('[data-a="ahead"]').focus({ preventScroll: true });
+    const hold = () => {
+      if (main.scrollTop === at) return;
+      main.scrollTop = at;
+      const short = at - main.scrollTop; // the other week is shorter
+      if (short > 0) { page.style.minHeight = `${page.offsetHeight + short}px`; main.scrollTop = at; }
+    };
+    hold(); requestAnimationFrame(hold);
+  }
   else if (a === 'plan-to') { const d = parseYmd(b.dataset.k); ui.month = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; location.hash = 'plan'; }
   else if (a === 'setup-done') { D.settings.setup = true; touch('core'); render(); }
   else if (a === 'logopen') { ui.logOpen[id] = true; render(); document.getElementById('log')?.scrollIntoView({ block: 'start' }); }
