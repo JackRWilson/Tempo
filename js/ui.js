@@ -991,7 +991,7 @@ window.TempoApp = {
     const w = k < curKey() ? D.weeks[k] : getWeek(k);
     return !w ? [] : daySess(w, dayIdx(day)).filter(s => s.status !== 'skipped').map(s => ({
       id: s.id, kind: s.kind, title: s.title, done: isDone(s), optional: !!s.optional,
-      minutes: (isDone(s) && +s.log?.min) || s.min, planned: s.min, amount: amount(s), steps: steps(w, s),
+      minutes: (isDone(s) && +s.log?.min) || s.min, planned: s.min, recorded: s.log?.rec || null, loggedMin: +s.log?.min || null, loggedHr: +s.log?.hr || null, amount: amount(s), steps: steps(w, s),
       intensity: s.int, eased: s.mod === 'easier',
     }));
   },
@@ -1005,14 +1005,21 @@ window.TempoApp = {
   ease(id) { if (easeSession(id)) redraw(); },
   setSetting(f, v) { if (setSetting(f, v)) redraw(); },
   // A workout a watch recorded: ticks it off and fills in what its log is missing (time, heart rate, a swim's
-  // distance in pool units). What you typed yourself is kept. True if it was ticked off.
-  logDone(id, rec = {}) {
+  // distance in pool units), also if you had ticked it already. What you typed yourself is kept, unless replace says
+  // the log holds another workout's numbers. rec.id is remembered, so a recording only ever counts for one workout.
+  logDone(id, rec = {}, replace = false) {
     const [w, s] = findS(id);
-    if (!s || isDone(s)) return false;
-    const l = s.log = s.log || {}, put = (f, v) => { if (!(+l[f] > 0) && +v > 0) l[f] = Math.round(+v); };
-    put('min', rec.min); put('hr', rec.hr);
-    if (s.kind === 'swim' && +rec.meters > 0) put('dist', D.settings.punit === 'yd' ? rec.meters / 0.9144 : rec.meters);
-    l.at = l.at || Date.now(); s.status = 'done'; commit(w); refreshFrom(curKey()); redraw();
+    if (!s) return false;
+    const l = s.log = s.log || {}, put = (f, v, over) => { if ((over || !(+l[f] > 0)) && +v > 0) l[f] = Math.round(+v); };
+    put('min', rec.min, replace); put('hr', rec.hr, replace);
+    if (s.kind === 'swim' && +rec.meters > 0) {
+      const yd = D.settings.punit === 'yd';
+      // Filled in as metres, before pools were in yards
+      const old = yd && !l.rec && +l.dist === Math.round(rec.meters);
+      put('dist', yd ? rec.meters / 0.9144 : rec.meters, replace || old);
+    }
+    if (rec.id) l.rec = String(rec.id);
+    l.at = l.at || Date.now(); if (!isDone(s)) s.status = 'done'; commit(w); refreshFrom(curKey()); redraw();
     return true;
   },
   setDone(id, done) {
