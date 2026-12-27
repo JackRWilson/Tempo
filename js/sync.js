@@ -68,6 +68,11 @@ const Sync = (() => {
     const other = withDefaults(row.data);
     D = mergeData(D, other, first);
     known = { version: row.version, t: other.t, r: other.r || 0 };
+    // Once: sets this device had before it first signed in
+    if (!get('tempo.rescued')) {
+      try { const was = get('tempo.before-sync'); if (was) rescueSets(withDefaults(JSON.parse(was))); } catch (e) { /* unreadable copy */ }
+      put('tempo.rescued', '1');
+    }
     if (JSON.stringify(D) !== before) { saveDerived(); merged(); }
   }
   async function push() {

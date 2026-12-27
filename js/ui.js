@@ -18,7 +18,7 @@ const ui = { month: null, modal: null, peek: {}, charts: [], lift: null, logOpen
 // ---------- data helpers ----------
 const curKey = () => weekKeyOf(new Date());
 const getWeek = key => D.weeks[key] || generateWeek(key, D);
-const commit = w => { w.act = w.act || w.key === curKey(); saveWeek(w); };
+const commit = (w, auto) => { w.act = w.act || w.key === curKey(); saveWeek(w, auto); };
 const findS = id => { const w = getWeek(id.slice(0, 10)); return w ? [w, w.sessions.find(s => s.id === id)] : [null, null]; };
 const daySess = (w, d) => w.sessions.filter(s => s.day === d).sort((a, b) => a.ord - b.ord);
 const dateOf = (w, d) => addDays(parseYmd(w.key), d);
@@ -1047,7 +1047,7 @@ window.TempoApp = {
       put('dist', yd ? rec.meters / 0.9144 : rec.meters, replace || old);
     }
     if (rec.id) l.rec = String(rec.id);
-    l.at = l.at || Date.now(); if (!isDone(s)) s.status = 'done'; commit(w); refreshFrom(curKey()); redraw();
+    l.at = l.at || Date.now(); if (!isDone(s)) s.status = 'done'; commit(w, !replace); refreshFrom(curKey()); redraw();
     return true;
   },
   setDone(id, done) {

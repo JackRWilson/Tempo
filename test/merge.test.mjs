@@ -20,6 +20,12 @@ function device(initial) {
       done(i, min = 30) { const s = D.weeks[key].sessions[i]; s.status = 'done'; s.log = { min }; saveWeek(D.weeks[key]) },
       undo(i) { const s = D.weeks[key].sessions[i]; s.status = 'planned'; s.log = null; saveWeek(D.weeks[key]) },
       set(name, value) { D.settings[name] = value; touch(setKey(name)) },
+      strength: () => D.weeks[key].sessions.findIndex(s => s.kind === 'strength'),
+      lift(i, k, n, set) { const s = D.weeks[key].sessions[i], id = s.ex.find(e => e.k === k).id; s.log = s.log || {}; s.log.ex = s.log.ex || {}; const le = s.log.ex[k] = s.log.ex[k] || { id, sets: [] }; le.sets[n] = set; saveWeek(D.weeks[key]) },
+      swap(i, k, id) { const s = D.weeks[key].sessions[i]; s.ex.find(e => e.k === k).id = id; s.custom = true; if (s.log?.ex?.[k]) delete s.log.ex[k]; saveWeek(D.weeks[key]) },
+      note(i, f, v) { const s = D.weeks[key].sessions[i]; s.log = { ...s.log, [f]: v }; saveWeek(D.weeks[key]) },
+      tick(i, min) { const s = D.weeks[key].sessions[i]; s.status = 'done'; s.log = { ...s.log, min: s.log?.min || min, rec: 'g1' }; saveWeek(D.weeks[key], true) },
+      rescue(old) { const f = rescueSets(withDefaults(JSON.parse(JSON.stringify(old.data)))); saveDerived(); return f },
       override(v) { if (v) D.overrides[key] = v; else delete D.overrides[key]; touch('core') },
       checkin(k, v) { D.checkins[k] = { fatigue: v }; touch('core') },
       reset() { replaceAll(defaults()) },
@@ -137,4 +143,65 @@ test('a day that has arrived keeps its workouts when the plan is worked out agai
     if (s.day <= todayIdx) assert.equal(s.title, `old ${s.day}`, `day ${s.day} changed`)
     else assert.notEqual(s.title, `old ${s.day}`, `day ${s.day} should be planned again`)
   }
+})
+
+// ---------- one workout changed on two devices ----------
+const sets = (d, i, k) => (d.session(i).log?.ex?.[k]?.sets || []).map(z => z && z.r ? `${z.w}x${z.r}@${z.rir}` : '-')
+const meet = (a, b) => { a.merge(b); b.merge(a); a.merge(b) }
+const settled = (a, b, i) => { assert.deepEqual(a.session(i).log, b.session(i).log); assert.ok(!a.ahead(b) && !b.ahead(a)) }
+
+test('a watch ticking a workout off on a device that has not caught up keeps the sets logged on the phone', () => {
+  const [phone, laptop] = pair(), i = phone.strength(), k = phone.session(i).ex[0].k
+  phone.lift(i, k, 0, { w: '40', r: '10', rir: '2' }); phone.lift(i, k, 1, { w: '45', r: '8', rir: '1' }); phone.note(i, 'rpe', 7)
+  laptop.tick(i, 52)
+  meet(laptop, phone)
+  for (const d of [phone, laptop]) {
+    assert.deepEqual(sets(d, i, k), ['40x10@2', '45x8@1'])
+    assert.equal(d.session(i).status, 'done'); assert.equal(d.session(i).log.min, 52); assert.equal(d.session(i).log.rpe, 7)
+  }
+  settled(phone, laptop, i)
+})
+
+test('sets logged before sets had their own times are kept too', () => {
+  const [phone, laptop] = pair(), i = phone.strength(), k = phone.session(i).ex[0].k
+  phone.lift(i, k, 0, { w: '40', r: '10', rir: '2' }); delete phone.session(i).pt
+  laptop.tick(i, 52); delete laptop.session(i).pt
+  meet(laptop, phone)
+  assert.deepEqual(sets(phone, i, k), ['40x10@2']); assert.deepEqual(sets(laptop, i, k), ['40x10@2'])
+})
+
+test('sets of one exercise from two devices come together, and the newer version of a set wins', () => {
+  const [a, b] = pair(), i = a.strength(), k = a.session(i).ex[0].k
+  a.lift(i, k, 0, { w: '40', r: '10', rir: '2' }); b.merge(a)
+  a.lift(i, k, 1, { w: '45', r: '8', rir: '2' }); b.lift(i, k, 0, { w: '42', r: '10', rir: '1' }); b.lift(i, k, 2, { w: '45', r: '6', rir: '0' })
+  meet(a, b)
+  assert.deepEqual(sets(a, i, k), ['42x10@1', '45x8@2', '45x6@0'])
+  settled(a, b, i)
+})
+
+test('a set or number you clear stays cleared, and what you typed beats the watch', () => {
+  const [a, b] = pair(), i = a.strength(), k = a.session(i).ex[0].k
+  a.lift(i, k, 0, { w: '40', r: '10' }); a.note(i, 'hr', 120); a.note(i, 'min', 48); b.merge(a)
+  a.lift(i, k, 0, {}); a.note(i, 'hr', null); b.note(i, 'notes', 'hi'); meet(a, b)
+  assert.deepEqual(sets(b, i, k), ['-']); assert.equal(b.session(i).log.hr ?? null, null); assert.equal(a.session(i).log.notes, 'hi')
+  const [c, e] = pair(); c.note(i, 'min', 48); e.tick(i, 60); meet(c, e)
+  assert.equal(c.session(i).log.min, 48); assert.equal(e.session(i).log.min, 48)
+})
+
+test('a swapped exercise keeps its sets, and never takes the old exercise’s', () => {
+  const [a, b] = pair(), i = a.strength(), e = a.session(i).ex[0], old = e.id, other = 'machine-chest'
+  a.swap(i, e.k, other); a.lift(i, e.k, 0, { w: '90', r: '10', rir: '2' }); b.tick(i, 50); meet(a, b)
+  assert.equal(b.session(i).ex[0].id, other); assert.deepEqual(sets(b, i, e.k), ['90x10@2'])
+  const [c, d] = pair(); c.lift(i, e.k, 0, { w: '40', r: '10' }); d.swap(i, e.k, other); meet(c, d)
+  assert.equal(c.session(i).ex[0].id, other); assert.notEqual(old, other); assert.deepEqual(sets(c, i, e.k), [])
+  settled(c, d, i)
+})
+
+test('sets lost to an old merge come back from an older copy, once and only where there are none', () => {
+  const [a, b] = pair(), i = a.strength(), k = a.session(i).ex[0].k
+  b.lift(i, k, 0, { w: '40', r: '10' }); delete b.session(i).pt
+  a.tick(i, 50)
+  assert.equal(a.rescue(b), true); assert.deepEqual(sets(a, i, k), ['40x10@undefined']); assert.equal(a.session(i).status, 'done')
+  assert.equal(a.rescue(b), false)
+  a.lift(i, k, 0, {}); assert.equal(a.rescue(b), false)
 })

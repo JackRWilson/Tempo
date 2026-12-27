@@ -49,8 +49,9 @@ function remember() {
 }
 remember();
 
-// Saves a week you changed, stamping only the sessions that are different
-function saveWeek(w) {
+// Saves a week you changed, stamping only the sessions that are different, and in them the parts that are.
+// auto: a watch filled the log in. Its numbers get no stamp, so what you typed yourself on another device wins.
+function saveWeek(w, auto) {
   let fresh;
   for (const s of w.sessions) {
     const now = JSON.stringify(s);
@@ -58,7 +59,11 @@ function saveWeek(w) {
       fresh = fresh || generateWeek(w.key, D);
       seen.set(s.id, JSON.stringify(fresh?.sessions.find(x => x.id === s.id)));
     }
-    if (seen.get(s.id) !== now) { D.t[s.id] = Date.now(); seen.set(s.id, now); }
+    if (seen.get(s.id) !== now) {
+      const at = D.t[s.id] = Date.now();
+      stampParts(s, JSON.parse(seen.get(s.id) || 'null'), at, auto);
+      seen.set(s.id, JSON.stringify(s));
+    }
   }
   D.weeks[w.key] = w;
   persistLocal();
@@ -75,14 +80,81 @@ function replaceAll(d) {
   saveDerived();
 }
 
+// ---------- the parts of a workout ----------
+/* A workout can change on two devices before they meet: sets typed on the phone, and the same workout ticked off
+   from a watch on a laptop. s.pt says when each part last changed (its status, each number in its log, each set,
+   each exercise's choice), so both changes are kept. Parts from before v1.22.3 have no time. */
+const setOf = z => z && ['w', 'r', 'rir'].some(f => z[f] != null && z[f] !== '') ? z : null;
+function partsOf(s) {
+  const p = { status: s?.status || 'planned' };
+  for (const e of s?.ex || []) p[`ex.${e.k}`] = e.id;
+  for (const [f, v] of Object.entries(s?.log || {})) if (f !== 'ex' && v != null && v !== '') p[`log.${f}`] = v;
+  for (const [k, e] of Object.entries(s?.log?.ex || {})) {
+    if (e.poor) p[`poor.${k}`] = true;
+    (e.sets || []).forEach((z, i) => { if (setOf(z)) p[`set.${k}.${i}`] = z; });
+  }
+  return p;
+}
+const samePart = (a, b) => a === b || (!!a && !!b && typeof a === 'object' && typeof b === 'object' && ['w', 'r', 'rir'].every(f => String(a[f] ?? '') === String(b[f] ?? '')));
+function stampParts(s, before, at, auto) {
+  const a = partsOf(before), b = partsOf(s);
+  for (const p of new Set([...Object.keys(a), ...Object.keys(b)])) if (!samePart(a[p], b[p]) && !(auto && p.startsWith('log.'))) (s.pt = s.pt || {})[p] = at;
+}
+/* One workout from two copies of it. win, the copy changed last, decides unless the other one has a newer part, or
+   one that win has nothing for. Returns the workout and whether it differs from win. */
+function mergeSession(win, lose) {
+  const a = partsOf(win), b = partsOf(lose), ta = win.pt || {}, tb = lose.pt || {};
+  const out = JSON.parse(JSON.stringify(win)), pt = {};
+  const hasSets = (p, k) => Object.keys(p).some(x => x.startsWith(`set.${k}.`));
+  let changed = false;
+  for (const p of new Set([...Object.keys(ta), ...Object.keys(tb)])) pt[p] = Math.max(ta[p] || 0, tb[p] || 0);
+  const newer = p => (tb[p] || 0) - (ta[p] || 0);
+  for (const e of out.ex || []) {
+    const p = `ex.${e.k}`;
+    if (!b[p] || b[p] === e.id) continue;
+    // Which exercise it is: the later choice, or without one, the one with sets
+    if (newer(p) > 0 || (!newer(p) && hasSets(b, e.k) && !hasSets(a, e.k))) {
+      e.id = b[p]; out.custom = true; changed = true;
+      if (out.log?.ex?.[e.k] && out.log.ex[e.k].id !== e.id) delete out.log.ex[e.k];
+    }
+  }
+  // Undone before parts had times: its old log stays gone, unless there are sets in it
+  const gone = !win.log && !win.pt && !Object.keys(b).some(p => p.startsWith('set.'));
+  for (const p of new Set([...Object.keys(a), ...Object.keys(b), ...Object.keys(pt)])) {
+    if (p.startsWith('ex.') || samePart(a[p], b[p]) && !/^(set|poor)\./.test(p)) continue;
+    if (!(newer(p) > 0 || (!newer(p) && a[p] === undefined && b[p] !== undefined && !gone))) continue;
+    if (p === 'status') { out.status = b.status; changed = true; continue; }
+    const [kind, k, i] = p.split('.');
+    if (kind === 'log') {
+      out.log = out.log || {};
+      if (b[p] === undefined) delete out.log[k]; else out.log[k] = b[p];
+      changed = true; continue;
+    }
+    const e = out.ex?.find(x => x.k === k), from = lose.log?.ex?.[k];
+    let le = out.log?.ex?.[k];
+    if (!e || (from && from.id !== e.id) || (b[p] === undefined && !le)) continue;
+    if (!le) {
+      out.log = out.log || {}; out.log.ex = out.log.ex || {};
+      le = out.log.ex[k] = { ...from, sets: [], poor: false };
+    }
+    const now = kind === 'set' ? setOf(le.sets[+i]) : le.poor || undefined;
+    if (samePart(now ?? undefined, b[p])) continue;
+    if (kind === 'poor') le.poor = !!b[p];
+    else { while (le.sets.length < +i) le.sets.push(null); le.sets[+i] = b[p] ? { ...b[p] } : {}; }
+    changed = true;
+  }
+  if (Object.keys(pt).length) out.pt = pt;
+  return { session: out, changed };
+}
+
 // ---------- merging two copies ----------
 const isTouched = s => s.status !== 'planned' || !!(s.log || s.custom || s.moved || s.started);
 const stampOf = (d, s) => d.t[s.id] || (isTouched(s) ? 1 : 0); // copies from before v1.8 have no session stamps
 const worth = s => (s.status === 'done' || s.status === 'modified' ? 2 : 0) + (s.log ? 1 : 0);
 const loggedCount = d => Object.values(d.weeks).reduce((n, w) => n + w.sessions.filter(s => worth(s) > 1).length, 0);
 
-/* The newer change wins, one session at a time, so a workout logged on the phone and another ticked
-   on the laptop are both kept. first: the copies have never met, so the settings of the one with more
+/* The newer change wins, one session at a time and one part of it at a time (mergeSession), so what is logged on
+   the phone and ticked on the laptop are both kept. first: the copies have never met, so the settings of the one with more
    history win; the plan's start week belongs to that history. */
 function mergeData(mine, other, first) {
   const r = Math.max(mine.r || 0, other.r || 0), out = { ...mine, r, weeks: {}, t: {} };
@@ -117,13 +189,32 @@ function mergeData(mine, other, first) {
       if (!useA && !useB) continue;
       const tie = useA && useB && ta === tb, better = tie && worth(sa) > worth(sb);
       const pickA = useA && (!useB || ta > tb || better);
-      sessions.push(pickA ? sa : sb);
-      const t = pickA ? ta + (better ? 1 : 0) : tb;
+      let picked = pickA ? sa : sb, t = pickA ? ta + (better ? 1 : 0) : tb;
+      if (useA && useB) {
+        const m = mergeSession(picked, pickA ? sb : sa);
+        // Neither device has this version yet: a later stamp makes both take it
+        picked = m.session; if (m.changed) t = Math.max(ta, tb) + 1;
+      }
+      sessions.push(picked);
       if (t > 0) out.t[id] = t;
     }
     if (sessions.length) out.weeks[key] = { ...(a || b), act: !!(a?.act || b?.act), sessions };
   }
   return realign(out);
+}
+// Brings back sets from an older copy, for workouts that have none now: before v1.22.3 a merge could drop them.
+// Nothing older than a reset comes back. Returns whether it found any.
+function rescueSets(old) {
+  if (D.r) return false;
+  const from = realign({ ...old, settings: { ...old.settings, weekStart: D.settings.weekStart } });
+  const count = s => Object.keys(partsOf(s)).filter(p => p.startsWith('set.')).length;
+  let found = false;
+  for (const w of Object.values(D.weeks)) w.sessions.forEach((s, i) => {
+    const was = from.weeks[w.key]?.sessions.find(x => x.id === s.id);
+    if (!was || count(s) || !count(was) || Object.keys(s.pt || {}).some(p => p.startsWith('set.'))) return;
+    w.sessions[i] = mergeSession(s, was).session; D.t[s.id] = Date.now(); found = true;
+  });
+  return found;
 }
 // Does this copy hold a change the other one lacks?
 const isAhead = (mine, other) => (mine.r || 0) > (other.r || 0) || Object.entries(mine.t).some(([k, t]) => t > (other.t[k] || 0) && !/^\d{4}-\d\d-\d\d$/.test(k));

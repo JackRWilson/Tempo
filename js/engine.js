@@ -297,7 +297,7 @@ function generateWeek(key, D) {
 /* Groups the weeks by the week start in d.settings, and makes it the one in use. Weeks kept under another start
    (before it changed, or from a device that has not caught up yet) are regrouped by each workout's date: every
    workout keeps its day, its log and its history, and takes the id its new week gives its slot. When two copies
-   of one workout meet, the newer change wins, as when merging. */
+   of one workout meet, they are merged part by part (mergeSession in store.js). */
 function realign(d) {
   WS = d.settings.weekStart === 0 ? 0 : 1;
   const off = k => weekKeyOf(parseYmd(k)) !== k;
@@ -317,7 +317,12 @@ function realign(d) {
       if (t[s.id]) { t[id] = Math.max(t[id] || 0, t[s.id]); if (s.id !== id) delete t[s.id]; }
       const i = into.sessions.findIndex(x => x.id === id);
       if (i < 0) into.sessions.push(moved);
-      else if (better(moved, into.sessions[i])) into.sessions[i] = moved;
+      else {
+        const [win, lose] = better(moved, into.sessions[i]) ? [moved, into.sessions[i]] : [into.sessions[i], moved];
+        const m = mergeSession(win, lose);
+        into.sessions[i] = m.session;
+        if (m.changed) t[id] = (t[id] || 0) + 1;
+      }
     }
   }
   for (const w of Object.values(d.weeks)) w.ph = phaseFor(w.key, d);
