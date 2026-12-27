@@ -150,7 +150,11 @@ function fitToday() {
     return { el, lists };
   });
   if (!wide) return;
-  const over = el => el.scrollHeight > el.clientHeight + 1;
+  // By layout, not scrollHeight: cards still moving in (a host's entrance) would count as too tall
+  const over = el => {
+    const last = el.lastElementChild;
+    return !!last && last.offsetTop + last.offsetHeight - (last.offsetParent === el ? 0 : el.offsetTop) > el.clientHeight + 1;
+  };
   for (const { el } of columns) if (over(el)) el.classList.add('snug');
   for (const { el, lists } of columns) {
     while (over(el)) {
@@ -174,8 +178,8 @@ function weekGlance(w) {
   const tk = todayKey();
   return `<section class="panel glance"><h2><a href="#plan">This week</a> <small>${fmtDate(dateOf(w, 0), { month: 'short', day: 'numeric' })} to ${fmtDate(dateOf(w, 6), { month: 'short', day: 'numeric' })}</small></h2>
     <div class="wkcols">${weekDays().map((dn, i) => {
-      const d = dateOf(w, i), dk = ymd(d), ss = daySess(w, i).filter(x => !(x.optional && x.kind === 'mobility' && !isDone(x)));
-      return `<a class="wc ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''}" href="#day-${dk}"><small>${esc(dn.slice(0, 3))} ${d.getDate()}</small>${ss.length ? ss.map(x => `<span class="wi g-${x.kind} st-${x.status} ${!isDone(x) && x.status !== 'skipped' && dk < tk ? 'miss' : ''}">${ico(x.kind, 'xs')}<b>${esc(x.title)}</b><em>${isDone(x) ? '✓' : x.status === 'skipped' ? 'Skipped' : esc(amount(x))}</em></span>`).join('') : '<em class="rest">Rest</em>'}</a>`;
+      const d = dateOf(w, i), dk = ymd(d), ss = daySess(w, i);
+      return `<a class="wc ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''}" href="#day-${dk}"><small>${esc(dn.slice(0, 3))} ${d.getDate()}</small>${ss.length ? ss.map(x => `<span class="wi g-${x.kind} st-${x.status} ${!isDone(x) && x.status !== 'skipped' && dk < tk ? 'miss' : ''}">${ico(x.kind, 'xs')}<b>${esc(x.title)}</b><em>${isDone(x) ? '✓' : x.status === 'skipped' ? 'Skipped' : esc(amount(x))}${x.optional ? ' <i class="opt">Optional</i>' : ''}</em></span>`).join('') : '<em class="rest">Rest</em>'}</a>`;
     }).join('')}</div>
     <div class="goals">${KINDS.map(k => { const g = weekGoal(w, k); return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(g.did)} of ${num(g.plan)} ${UNIT(k)}</span><div class="bar"><i style="width:${Math.min(100, g.did / g.plan * 100)}%"></i></div></div>` : ''; }).join('')}</div>
   </section>`;
