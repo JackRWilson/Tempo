@@ -284,7 +284,11 @@ main{container-type:inline-size}
 .wi{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 5px;padding:4px 5px;border-radius:3px;border-left:3px solid var(--k,var(--line));background:var(--bg);font-size:12px}
 .wi b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none}
 .wi em{grid-column:1/-1;font:11px var(--mono);font-style:normal;color:var(--mut)}
-.wi .opt{display:inline-block;padding:0 5px;border:1px solid var(--line);border-radius:3px;font:10px/1.5 var(--ui);color:var(--mut)}
+.wi .opt,.mc .ev .opt{display:inline-block;font-style:normal;padding:0 5px;border:1px solid var(--line);border-radius:3px;font:10px/1.5 var(--ui);color:var(--mut)}
+/* The month has room for the tag on wide screens; elsewhere optional workouts have a dashed outline */
+.mc .ev .opt{display:none;flex:none}
+.mc .ev.o{outline:1px dashed var(--mut);outline-offset:1px;border-radius:3px}
+.lg-o i{display:inline-block;width:12px;height:12px;margin-right:4px;border:1px dashed var(--mut);border-radius:3px}
 .wi.st-done em,.wi.st-modified em{color:var(--ok)}
 .wi.miss,.wi.st-skipped{opacity:.45}
 .goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 18px}
@@ -335,6 +339,7 @@ main{container-type:inline-size}
   .pg-sports .stats span{flex-basis:100%;text-align:right}
 }
 @container (min-width:1150px){
+  .mc .ev .opt{display:inline-block}.mc .ev.o{outline:0}.legend .lg-o{display:none}
   .days{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 /* Narrow screens: this week as a list, one day a row, so nothing is squeezed or overlaps */

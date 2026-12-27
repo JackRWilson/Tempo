@@ -204,9 +204,9 @@ function viewPlan() {
   const rows = [];
   for (let s = sun(first); s <= last; s = addDays(s, 7)) rows.push(s);
   const grid = rows.map(s => `<div class="mw ${ymd(s) === thisRow ? 'cur' : ''}">${[0, 1, 2, 3, 4, 5, 6].map(i => {
-    const d = addDays(s, i), dk = ymd(d), w = weekOf(d), ss = w ? daySess(w, dayIdx(d)).filter(x => !x.optional || isDone(x)) : [];
+    const d = addDays(s, i), dk = ymd(d), w = weekOf(d), ss = w ? daySess(w, dayIdx(d)) : [];
     if (w?.ph.deload) deloads.add(w.key);
-    return `<a href="#day-${dk}" class="mc ${d.getMonth() !== mo - 1 ? 'out' : ''} ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''} ${w?.ph.deload ? 'deload' : ''}" aria-label="${fmtDate(d)}: ${esc(ss.map(x => x.title).join(', ') || 'Rest')}"><b>${d.getDate()}</b>${ss.map(x => `<span class="ev g-${x.kind} ${isDone(x) ? 'f' : x.status === 'skipped' ? 'x' : ''}">${ico(x.kind, 'xs')}<i>${esc(x.title)}</i>${isDone(x) ? '<em class="ck" aria-label="done">✓</em>' : ''}</span>`).join('')}</a>`;
+    return `<a href="#day-${dk}" class="mc ${d.getMonth() !== mo - 1 ? 'out' : ''} ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''} ${w?.ph.deload ? 'deload' : ''}" aria-label="${fmtDate(d)}: ${esc(ss.map(x => x.title + (x.optional ? ' (optional)' : '')).join(', ') || 'Rest')}"><b>${d.getDate()}</b>${ss.map(x => `<span class="ev g-${x.kind} ${isDone(x) ? 'f' : x.status === 'skipped' ? 'x' : ''} ${x.optional ? 'o' : ''}">${ico(x.kind, 'xs')}<i>${esc(x.title)}</i>${x.optional ? '<em class="opt">Optional</em>' : ''}${isDone(x) ? '<em class="ck" aria-label="done">✓</em>' : ''}</span>`).join('')}</a>`;
   }).join('')}</div>`).join('');
   const cur = weekOf(now), warn = cur ? warnings(cur) : [], thisMonth = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
   const v = cur && volume(cur);
@@ -215,7 +215,7 @@ function viewPlan() {
     ${warn.length ? `<details class="note warn"><summary>${warn.length} schedule note${warn.length > 1 ? 's' : ''} this week</summary><ul>${warn.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     <div class="panel month"><div class="mh">${weekDays().map(d => `<span>${d.slice(0, 3)}</span>`).join('')}</div>${grid}</div>
     ${v ? `<p class="muted sm mono">This week: <span class="t-swim">${num(v.swim[1])} ${unitP()} swim</span> · <span class="t-bike">${fmtMin(v.bike[1])} bike</span> · <span class="t-run">${fmtMin(v.run[1])} run</span> · <span class="t-strength">${v.strength[1]} sets</span></p>` : ''}
-    <p class="legend">${KINDS.map(k => `<span>${ico(k, 'xs')}${KIND[k]}</span>`).join('')}</p>
+    <p class="legend">${KINDS.map(k => `<span>${ico(k, 'xs')}${KIND[k]}</span>`).join('')}<span class="lg-o"><i></i>Optional</span></p>
     <p class="muted sm">Faded workouts are still to do. Future weeks adjust as you train.</p>
   </div>`;
 }
