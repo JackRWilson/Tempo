@@ -227,6 +227,8 @@ function viewPlan() {
 }
 
 // ---------- Day view ----------
+// Room for what a host knows about a workout (Orbit: Garmin's recording of it), or about the day when id is ''
+const hostDay = id => Sync.state.hosted ? `<div data-host-day="${id}"></div>` : '';
 function viewDay(dk) {
   const d = parseYmd(dk), w = phaseFor(weekKeyOf(d), D) ? getWeek(weekKeyOf(d)) : null;
   if (!w) return `<div class="wrap pad"><a class="back" href="#plan">‹ Plan</a><p>No plan for this date.</p></div>`;
@@ -242,6 +244,7 @@ function viewDay(dk) {
       ${s.subFrom ? `<p class="muted sm">Substituted for ${esc(s.subFrom)}</p>` : ''}${s.mod === 'easier' ? '<p class="muted sm">Eased for low energy</p>' : ''}${s.adj ? `<p class="muted sm">${esc(s.adj)}</p>` : ''}
       <p>${esc(s.purpose)}</p>
       <dl class="facts"><div><dt>Target</dt><dd>${fill(s.zone)}</dd></div><div><dt>Main work</dt><dd>${mainLine(s)}</dd></div><div><dt>Equipment</dt><dd>${esc(s.eq)}</dd></div><div><dt>Alternative</dt><dd>${esc(s.alt)}</dd></div></dl>
+      ${hostDay(s.id)}
       <div class="acts">
         <a class="btn" href="#w-${s.id}">${isDone(s) ? 'View' : 'Open'}</a>
         ${!isDone(s) ? `<button class="btn ghost" data-a="fit" data-id="${s.id}">Swap with another day</button>` : ''}
@@ -253,6 +256,7 @@ function viewDay(dk) {
         ${i > 0 ? `<button class="btn ghost sq" data-a="ord" data-id="${s.id}" aria-label="Do earlier">↑</button>` : ''}
       </div>
     </article>`).join('') || '<p class="panel">Rest day.</p>'}
+    ${hostDay('')}
   </div>`;
 }
 
