@@ -1,4 +1,4 @@
-/* Views and interactions. Routes live in the hash: #today #plan #progress #prefs #day-YYYY-MM-DD #w-<session id> */
+/* Views and interactions. Routes live in the hash: #today #plan #progress #prefs #training #build #day-YYYY-MM-DD #w-<session id> */
 {
 const $ = s => document.querySelector(s);
 const main = $('#main');
@@ -71,10 +71,11 @@ function chip(s) {
   if (s.status === 'skipped') return '<span class="chip">Skipped</span>';
   return s.optional ? '<span class="chip">Optional</span>' : '';
 }
-const amount = s => s.kind === 'swim' ? `${num(s.dist)} ${unitP()} · ${fmtMin(s.min)}` : fmtMin(s.min);
+const amount = s => s.kind === 'swim' && s.dist ? `${num(s.dist)} ${unitP()} · ${fmtMin(s.min)}` : fmtMin(s.min);
 const meta = s => `${KIND[s.kind]} · ${amount(s)} · ${intens(s)}`;
 const srow = s => `<a class="srow g-${s.kind} st-${s.status}" href="#w-${s.id}">${ico(s.kind)}<span class="sx"><b>${esc(s.title)}</b><small>${meta(s)}</small></span>${chip(s)}</a>`;
-const mainLine = s => s.kind === 'strength' ? s.ex.map(e => esc(EX[e.id].n)).join(' · ') : fill((s.secs.find(x => /Main|Routine|Ride|Run|Session/.test(x.n)) || s.secs[0]).it[0]);
+const lifts = s => s.kind === 'strength' && s.ex.length > 0; // one you wrote yourself has no exercises to log
+const mainLine = s => lifts(s) ? s.ex.map(e => esc(EX[e.id].n)).join(' · ') : fill((s.secs.find(x => /Main|Routine|Ride|Run|Session|Workout/.test(x.n)) || s.secs[0]).it[0]);
 const dayTotal = (w, d) => w.sessions.filter(x => x.day === d && x.status !== 'skipped' && !(x.optional && x.kind === 'mobility')).reduce((t, x) => t + x.min, 0);
 
 // ---------- Today ----------
@@ -83,6 +84,7 @@ function setupCard() {
   return `<section class="panel setup"><h2>Set up your plan</h2>
     <p class="muted">Your plan and logs are saved in this browser, so each person who opens Tempo gets their own. You can change these later in Settings.</p>
     ${Sync.state.status === 'off' ? `<p class="muted">${Sync.state.hosted ? 'Already using Tempo on another device? Sign in from Orbit\'s Settings, and sign in there too.' : 'Already using Tempo on another device? <button class="lnk" data-a="signin">Sign in with Google</button>'}</p>` : `<p class="muted" id="sync-x">${syncText()}</p>`}
+    <p class="planline">Training for <b>${esc(PLANS[planOf(D)].name)}</b> <a class="btn ghost sm" href="#training">Choose another</a></p>
     <div class="row">
       <label class="fld"><span>Weights</span><select id="pf-wunit"><option value="lb" ${st.wunit === 'lb' ? 'selected' : ''}>Pounds (lb)</option><option value="kg" ${st.wunit === 'kg' ? 'selected' : ''}>Kilograms (kg)</option></select></label>
       <label class="fld"><span>Pool</span><select id="pf-punit"><option value="m" ${st.punit === 'm' ? 'selected' : ''}>Metres</option><option value="yd" ${st.punit === 'yd' ? 'selected' : ''}>Yards</option></select></label>
@@ -111,12 +113,14 @@ function viewToday() {
     <div class="cols"><div class="col-main">
     <p class="tpills">${pills.map(p => `<span>${esc(p)}</span>`).join('')}</p>
     ${!ss.length ? '<p class="panel">Nothing scheduled. Easy walk, stretch, sleep well.</p>' : ss.map(s => tcard(w, s, todayKey(), true)).join('')}
+    ${addButton(todayKey())}
     </div><div class="col-side">
     ${tomorrow()}
     </div></div>
     ${glance(w)}
   </div>`;
 }
+const addButton = dk => `<div class="acts addw"><button class="btn ghost sm" data-a="addw" data-d="${dk}">+ Add a workout</button></div>`;
 // One workout as a card: what it is, its first steps, and what you can do with it
 function tcard(w, s, dk, swap) {
   return `<article class="panel tcard g-${s.kind} st-${s.status}">
@@ -190,7 +194,7 @@ function weekGlance(w) {
       const d = dateOf(w, i), dk = ymd(d), ss = daySess(w, i);
       return `<a class="wc ${dk === tk ? 'now' : ''} ${dk < tk ? 'past' : ''}" href="#day-${dk}"><small>${esc(dn.slice(0, 3))} ${d.getDate()}</small>${ss.length ? ss.map(x => `<span class="wi g-${x.kind} st-${x.status} ${!isDone(x) && x.status !== 'skipped' && dk < tk ? 'miss' : ''}">${ico(x.kind, 'xs')}<b>${esc(x.title)}</b><em>${isDone(x) ? '✓' : x.status === 'skipped' ? 'Skipped' : esc(amount(x))}${x.optional ? ' <i class="opt">Optional</i>' : ''}</em></span>`).join('') : '<em class="rest">Rest</em>'}${dayTime(w, i)}</a>`;
     }).join('')}</div>
-    <div class="goals">${KINDS.map(k => { const g = weekGoal(w, k); return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(g.did)} of ${num(g.plan)} ${UNIT(k)}</span><div class="bar"><i style="width:${Math.min(100, g.did / g.plan * 100)}%"></i></div></div>` : ''; }).join('')}</div>
+    <div class="goals">${goals(w)}</div>
   </section>`;
 }
 const glance = w => weekGlance(ui.ahead ? getWeek(ymd(addDays(parseYmd(w.key), 7))) : w);
@@ -223,8 +227,9 @@ function viewPlan() {
   return `<div class="wrap pad plan">${crumb('Plan', 'Month')}
     ${top_(`<div class="wkbar"><button class="btn ghost sq" data-a="mo" data-d="-1" aria-label="Previous month">‹</button><div><b>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</b><small>${deloads.size ? 'Deload: ' + [...deloads].map(k => 'week of ' + fmtShort(k)).join(', ') + ' (shaded)' : 'No deload this month'}</small></div>${m !== thisMonth ? '<button class="btn sm ghost" data-a="mo" data-d="0">This month</button>' : ''}<button class="btn ghost sq" data-a="mo" data-d="1" aria-label="Next month">›</button></div>`)}
     ${warn.length ? `<details class="note warn"><summary>${warn.length} schedule note${warn.length > 1 ? 's' : ''} this week</summary><ul>${warn.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    <p class="planline">Training for <b>${esc(PLANS[planOf(D)].name)}</b> <a class="btn ghost sm" href="#training">Change plan</a></p>
     <div class="panel month"><div class="mh">${weekDays().map(d => `<span>${d.slice(0, 3)}</span>`).join('')}</div>${grid}</div>
-    ${v ? `<p class="muted sm mono">This week: <span class="t-swim">${num(v.swim[1])} ${unitP()} swim</span> · <span class="t-bike">${fmtMin(v.bike[1])} bike</span> · <span class="t-run">${fmtMin(v.run[1])} run</span> · <span class="t-strength">${v.strength[1]} sets</span></p>` : ''}
+    ${v ? (parts => parts ? `<p class="muted sm mono">This week: ${parts}</p>` : '')([['swim', `${num(v.swim[1])} ${unitP()} swim`], ['bike', `${fmtMin(v.bike[1])} bike`], ['run', `${fmtMin(v.run[1])} run`], ['strength', `${v.strength[1]} sets`]].filter(([k]) => v[k][1]).map(([k, t]) => `<span class="t-${k}">${t}</span>`).join(' · ')) : ''}
     <p class="legend">${KINDS.map(k => `<span>${ico(k, 'xs')}${KIND[k]}</span>`).join('')}<span class="lg-o"><i></i>Optional</span></p>
     <p class="muted sm">Faded workouts are still to do. Future weeks adjust as you train.</p>
   </div>`;
@@ -262,9 +267,11 @@ function viewDay(dk) {
         <button class="btn ghost" data-a="sub" data-id="${s.id}">Substitute</button>
         ${s.mod !== 'easier' && s.kind !== 'mobility' ? `<button class="btn ghost" data-a="ease" data-id="${s.id}">Make easier</button>` : ''}
         ${s.orig ? `<button class="btn ghost" data-a="restore" data-id="${s.id}">Restore original</button>` : ''}
+        ${s.added && !isDone(s) ? `<button class="btn ghost" data-a="dropw" data-id="${s.id}">Remove</button>` : ''}
         ${i > 0 ? `<button class="btn ghost sq" data-a="ord" data-id="${s.id}" aria-label="Do earlier">↑</button>` : ''}
       </div>
     </article>`).join('') || '<p class="panel">Rest day.</p>'}
+    ${addButton(dk)}
     ${hostDay('')}
   </div>`;
 }
@@ -280,7 +287,7 @@ function viewWorkout(id) {
   const [w, s] = findS(id);
   if (!s) return `<div class="wrap pad"><p>Workout not found.</p><a href="#today">Back</a></div>`;
   const dk = ymd(dateOf(w, s.day));
-  const str = s.kind === 'strength', plain = str && !w.ph?.deload && s.mod !== 'easier';
+  const str = lifts(s), plain = str && !w.ph?.deload && s.mod !== 'easier';
   const fresh = str && !isDone(s) && s.ex.some(e => target(e, D, dk, w.ph?.deload).w == null);
   const secs = s.secs.map(x => `<section class="panel step"><h3>${esc(x.n)}</h3><ul>${x.it.map(t => `<li>${fill(t)}</li>`).join('')}</ul></section>`).join('');
   const body = str ? secs + (fresh ? '<p class="note">No target yet? Pick a weight that leaves the listed reps in reserve (RIR). Next time it is set for you.</p>' : '') + s.ex.map(e => exCard(w, s, e, dk)).join('')
@@ -292,7 +299,7 @@ function viewWorkout(id) {
     <header class="wh g-${s.kind}">${ico(s.kind, 'lg')}<div><h1>${esc(s.title)}</h1><p>${esc(s.purpose)}</p></div></header>
     <div class="metrics">
       <div><small>Duration</small><b>${fmtMin(s.min)}</b></div>
-      ${s.kind === 'swim' ? `<div><small>Distance</small><b>${num(s.dist)} ${unitP()}</b></div>` : ''}
+      ${s.kind === 'swim' && s.dist ? `<div><small>Distance</small><b>${num(s.dist)} ${unitP()}</b></div>` : ''}
       <div><small>Intensity</small><b>${intens(s)}</b></div>
       ${plain ? '' : `<div class="wide"><small>Target</small><b>${fill(s.zone)}</b></div>`}
     </div>
@@ -343,7 +350,7 @@ function logCard(s) {
     <div class="row">
       <label class="fld"><span>${strength ? 'Time taken' : 'Duration'} (min)</span><input id="lg-min" inputmode="numeric" value="${esc(l.min ?? '')}" placeholder="${s.min}"></label>
       ${cardio || strength ? `<label class="fld"><span>Avg heart rate</span><input id="lg-hr" inputmode="numeric" value="${esc(l.hr ?? '')}" placeholder="bpm"></label>` : ''}
-      ${cardio ? `<label class="fld"><span>Distance (${dist})</span><input id="lg-dist" inputmode="decimal" value="${esc(l.dist ?? '')}" placeholder="${s.kind === 'swim' ? s.dist : ''}"></label>` : ''}
+      ${cardio ? `<label class="fld"><span>Distance (${dist})</span><input id="lg-dist" inputmode="decimal" value="${esc(l.dist ?? '')}" placeholder="${s.kind === 'swim' ? s.dist || '' : ''}"></label>` : ''}
     </div>
     ${strength && s.first ? `<button class="btn ghost sm" data-a="useclock" data-id="${s.id}">Fill time from the workout clock</button>` : ''}
     ${s.kind !== 'mobility' ? `<div class="fld"><span>Effort (RPE 1–10)</span><div class="pick p10">${Array.from({ length: 10 }, (_, i) => `<button data-a="pick" data-f="rpe" data-id="${s.id}" data-v="${i + 1}" aria-pressed="${+rpe === i + 1}">${i + 1}</button>`).join('')}</div></div>` : ''}
@@ -411,6 +418,11 @@ function weekGoal(w, kind) {
   const ss = w.sessions.filter(s => s.kind === kind), d = ss.filter(isDone);
   return { n: d.length, of: ss.length, did: d.reduce((a, s) => a + amt(s), 0), plan: ss.reduce((a, s) => a + planAmt(s), 0) };
 }
+// How far along each sport is this week. Workouts with no amount of their own (ones you wrote yourself) are counted.
+const goals = w => KINDS.map(k => {
+  const g = weekGoal(w, k), [did, of, unit] = g.plan ? [g.did, g.plan, UNIT(k)] : [g.n, g.of, g.of === 1 ? 'workout' : 'workouts'];
+  return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(did)} of ${num(of)} ${unit}</span><div class="bar"><i style="width:${Math.min(100, did / of * 100)}%"></i></div></div>` : '';
+}).join('');
 function sportCard(w, kind, keys, k4) {
   const unit = UNIT(kind), wk = weekGoal(w, kind);
   const done = sessionsIn(k4, kind).filter(x => isDone(x.s)), prev = sessionsIn(keys.slice(-8, -4), kind).filter(x => isDone(x.s));
@@ -473,7 +485,8 @@ function analysis(keys) {
   const ratio = chronic > 0 ? acute / chronic : null;
   const advice = ratio == null ? 'Log a few weeks of training to see this.' : ratio < 0.8 ? 'Lighter than usual. Fine for a deload; otherwise there is room to build.' : ratio <= 1.3 ? 'In the sweet spot: enough to improve, not so much that injury risk climbs.' : ratio <= 1.5 ? 'Building fast. Keep the easy sessions easy and sleep well.' : 'A spike. Consider easing a session or two this week.';
   const mix = { easy: 0, moderate: 0, hard: 0 };
-  for (const s of datedDone(28)) mix[s.int in mix ? s.int : 'moderate'] += mins(s);
+  const month = datedDone(28), cardio = month.filter(s => s.kind !== 'strength' && s.kind !== 'mobility').reduce((n, s) => n + mins(s), 0);
+  for (const s of month) mix[s.int in mix ? s.int : 'moderate'] += mins(s);
   const tot = mix.easy + mix.moderate + mix.hard, pc = v => tot ? Math.round(v / tot * 100) : 0;
   // Bests across every logged week
   const best = { run: null, bike: null, swim: null };
@@ -513,7 +526,7 @@ function analysis(keys) {
         <p class="muted">Last 4 weeks, by time</p>
         ${tot ? `<div class="mix"><i class="i-easy" style="flex:${mix.easy}"></i><i class="i-moderate" style="flex:${mix.moderate}"></i><i class="i-hard" style="flex:${mix.hard}"></i></div>
         <div class="stats three"><div><small>Easy</small><b>${pc(mix.easy)}%</b><span>${fmtMin(mix.easy)}</span></div><div><small>Moderate</small><b>${pc(mix.moderate)}%</b><span>${fmtMin(mix.moderate)}</span></div><div><small>Hard</small><b>${pc(mix.hard)}%</b><span>${fmtMin(mix.hard)}</span></div></div>
-        <p class="muted sm">${pc(mix.easy) >= 70 ? 'Mostly easy, as endurance training should be: about 80% easy builds the base that the hard days sharpen.' : 'Less easy time than usual for endurance training. About 80% easy lets the hard sessions count.'}</p>` : '<p class="muted">Finish some sessions to see this.</p>'}
+        <p class="muted sm">${cardio < tot / 2 ? 'Mostly strength: a hard day needs an easier one after it to pay off.' : pc(mix.easy) >= 70 ? 'Mostly easy, as endurance training should be: about 80% easy builds the base that the hard days sharpen.' : 'Less easy time than usual for endurance training. About 80% easy lets the hard sessions count.'}</p>` : '<p class="muted">Finish some sessions to see this.</p>'}
       </section>`, `<section class="panel pg-wide">
         <h2>Personal bests</h2>
         ${pb.some(x => x[1]) ? `<ul class="pbs">${pb.filter(x => x[1]).map(([a, b, x]) => `<li><span>${esc(a)}</span><b>${b}</b><small>${fmtShort(x.dk)}</small></li>`).join('')}</ul>` : '<p class="muted">Your longest and heaviest sessions will show here.</p>'}
@@ -532,8 +545,10 @@ function viewProgress() {
   if (ov) msg = `<p class="note">${ov === 'deload' ? 'You made this a deload week.' : 'You postponed this week’s deload.'} <button class="lnk" data-a="deload-undo">Undo</button></p>`;
   else if (!w.ph.deload && ck && (ck === 5 || (ck >= 4 && prevCk >= 4))) msg = `<div class="note warn">Fatigue is building. A lighter week now will pay off. <button class="btn sm" data-a="deload-now">Make this a deload week</button></div>`;
   else if (w.ph.deload && ck && ck <= 2) msg = `<div class="note">Feeling fresh in a deload week? <button class="btn sm ghost" data-a="deload-push">Push the deload back a week</button></div>`;
+  // Only the sports in your plan, or that you've done
+  const kinds = KINDS.filter(k => w.sessions.some(s => s.kind === k) || sessionsIn(keys, k).some(x => isDone(x.s)));
   const labels = keys.map(fmtShort), trends = analysis(keys);
-  const hoursBy = KINDS.map(k => ({ name: KIND[k], kind: k, vals: keys.map(wk => D.weeks[wk] ? +(doneIn(wk, k).reduce((a, x) => a + mins(x.s), 0) / 60).toFixed(2) : null), tip: v => `${v.toFixed(1)} h` }));
+  const hoursBy = kinds.map(k => ({ name: KIND[k], kind: k, vals: keys.map(wk => D.weeks[wk] ? +(doneIn(wk, k).reduce((a, x) => a + mins(x.s), 0) / 60).toFixed(2) : null), tip: v => `${v.toFixed(1)} h` }));
   const recov = keys.map(k => D.checkins[k]?.fatigue ? 6 - D.checkins[k].fatigue : null);
   const feelW = keys.map(k => avg(doneIn(k).map(x => +x.s.log?.feel).filter(Boolean)));
   const rpeW = keys.map(k => { const v = avg(doneIn(k).map(x => +x.s.log?.rpe).filter(Boolean)); return v == null ? null : v / 2; });
@@ -550,7 +565,7 @@ function viewProgress() {
     ${Sync.state.hosted ? '<div id="host-progress"></div>' : ''}
     <div class="pg pg-week"><section class="panel">
       <h2>Done this week</h2>
-      ${KINDS.map(k => { const g = weekGoal(w, k); return g.of ? `<div class="goal g-${k}">${ico(k, 'xs')}<b>${KIND[k]}</b><span>${num(g.did)} of ${num(g.plan)} ${UNIT(k)}</span><div class="bar"><i style="width:${Math.min(100, g.did / g.plan * 100)}%"></i></div></div>` : ''; }).join('')}
+      ${goals(w)}
     </section>
     <section class="panel">
       <h2>Training hours per week</h2>
@@ -569,9 +584,49 @@ function viewProgress() {
       ${trends[2]}${trends[3]}
     </div>
     <h2 class="pg-h">By sport</h2>
-    <div class="pg pg-sports">${KINDS.map(k => sportCard(w, k, keys, k4)).join('')}</div>
+    <div class="pg pg-sports">${kinds.map(k => sportCard(w, k, keys, k4)).join('')}</div>
   </div>`;
 }
+
+// ---------- Choosing a plan, and building your own ----------
+const NOW = () => ({ ri: 0, gi: 0, block: 1, bw: 1, deload: false, every: 4, key: curKey() });
+const entryKind = e => e.own ? e.own.k : kindOf(resolve(e.c, NOW()));
+const entryName = e => e.own ? e.own.n : catTitle(e.c, D);
+const MON = i => NAMES[(i + 1) % 7]; // plans run Monday to Sunday
+// A plan's week at a glance: the sports of each day
+const strip = days => `<div class="wkstrip">${days.map((day, i) => `<div><small>${MON(i)[0]}</small>${day.map(e => ico(entryKind(e), `xs ${e.o ? 'opt' : ''}`)).join('') || '<em aria-label="Rest">–</em>'}</div>`).join('')}</div>`;
+function viewTraining() {
+  const cur = planOf(D), made = !!D.settings.own;
+  return `<div class="wrap pad">${crumb('Plan', 'Training')}
+    ${top_(`<a class="back" href="#${D.settings.setup ? 'plan' : 'today'}">‹ ${D.settings.setup ? 'Plan' : 'Back'}</a><h1>What are you training for?</h1>`)}
+    <p class="muted">A new plan starts today. What you've done stays, and you can switch back whenever you like.</p>
+    <div class="plans">${Object.entries(PLANS).map(([id, p]) => {
+      const days = id === 'own' && !made ? null : planDays(id, D), n = days?.flat().filter(e => !e.o).length, x = days?.flat().filter(e => e.o).length;
+      return `<section class="panel planc ${id === cur ? 'on' : ''}"><header><h2>${esc(p.name)}</h2>${id === cur ? '<span class="chip ok">Your plan</span>' : ''}</header>
+        <p>${esc(p.about)}</p>
+        ${days ? strip(days) + `<p class="muted sm">${n} workout${n === 1 ? '' : 's'} a week${x ? `, and ${x} optional` : ''}</p>` : '<p class="muted sm">It starts as a copy of the plan you have now, so there is something to change.</p>'}
+        <div class="acts">${id === cur || !days ? '' : `<button class="btn" data-a="useplan" data-v="${id}">Use this plan</button>`}${id === 'own' ? `<a class="btn ${days ? 'ghost' : ''}" href="#build">${days ? 'Edit' : 'Build it'}</a>` : `<button class="btn ghost" data-a="copyplan" data-v="${id}">Customize</button>`}</div>
+      </section>`;
+    }).join('')}</div>
+  </div>`;
+}
+// Your own plan's days, as a copy to change. Until there is one, a copy of the plan in use.
+const ownDays = () => JSON.parse(JSON.stringify(D.settings.own || ownFrom(planOf(D), D)));
+function viewBuild() {
+  const days = ownDays(), used = planOf(D) === 'own';
+  return `<div class="wrap pad">${crumb('Plan', 'Training', 'Your own')}
+    ${top_('<a class="back" href="#training">‹ Training</a><h1>Your own plan</h1>')}
+    <p class="muted">${used ? 'This is your plan. Changes count from today on.' : 'Every change is saved. Use the plan when it looks right.'} Every fourth week or so is an easier one, as in the other plans.</p>
+    ${used ? '' : '<div class="acts"><button class="btn" data-a="useplan" data-v="own">Use this plan</button></div>'}
+    <div class="build">${days.map((day, i) => `<section class="panel"><h2>${MON(i)}</h2>
+      ${day.map((e, j) => `<div class="brow g-${entryKind(e)}">${ico(entryKind(e))}<span class="sx"><b>${esc(entryName(e))}</b><small>${e.own ? `${fmtMin(+e.own.m || 30)} · your own` : MIX[e.c] ? 'Changes weekly' : KIND[entryKind(e)]}</small></span>
+        <button class="btn ghost sm" data-a="bopt" data-d="${i}" data-i="${j}" aria-pressed="${!!e.o}" title="Optional workouts don't count as missed">Optional</button>
+        ${j ? `<button class="btn ghost sm sq" data-a="bup" data-d="${i}" data-i="${j}" aria-label="Do ${esc(entryName(e))} earlier">↑</button>` : ''}
+        <button class="btn ghost sm sq" data-a="bdel" data-d="${i}" data-i="${j}" aria-label="Remove ${esc(entryName(e))}">×</button></div>`).join('') || '<p class="muted">Rest day</p>'}
+      <div class="acts"><button class="btn ghost sm" data-a="badd" data-d="${i}">+ Add a workout</button></div></section>`).join('')}</div>
+  </div>`;
+}
+function saveOwn(days) { setSetting('own', days); render(); }
 
 // ---------- Settings ----------
 function viewPrefs() {
@@ -588,11 +643,12 @@ function viewPrefs() {
       <p class="muted sm mono">${st.maxHR ? [1, 2, 3, 4, 5].map(n => `Z${n} ${zoneTxt(n).slice(1, -1)}`).join(' · ') : 'Add your max heart rate to see beats-per-minute targets. Until then, targets show RPE.'}</p>
     </section>
     <section class="panel"><h2>Plan</h2>
+      <p class="planline">Training for <b>${esc(PLANS[planOf(D)].name)}</b> <a class="btn ghost sm" href="#training">Change plan</a></p>
       <div class="row">
         <label class="fld"><span>Start day</span><input type="date" id="pf-start" value="${esc(st.start)}"></label>
         ${Sync.state.hosted ? '' : weekStartField(st)}
         <label class="fld"><span>Deload every</span><select id="pf-deloadEvery">${[3, 4, 5].map(n => opt(n, st.deloadEvery, `${n} weeks`)).join('')}</select></label>
-        <label class="fld"><span>Runs per week</span><select id="pf-runsPerWeek">${opt(3, st.runsPerWeek, '3 (easy, workout, brick)')}${opt(2, st.runsPerWeek, '2 (easy, brick)')}</select></label>
+        ${planOf(D) !== 'tri' ? '' : `<label class="fld"><span>Runs per week</span><select id="pf-runsPerWeek">${opt(3, st.runsPerWeek, '3 (easy, workout, brick)')}${opt(2, st.runsPerWeek, '2 (easy, brick)')}</select></label>`}
       </div>
       <p class="muted sm">Changes rebuild planned sessions from this week on. Completed sessions never change.</p>
     </section>`}
@@ -661,10 +717,25 @@ function renderModal() {
       <div class="acts"><button class="btn" data-a="confirm" ${m.to == null ? 'disabled' : ''}>Confirm</button><button class="btn ghost" data-a="close">Cancel</button></div>`;
   } else if (m.type === 'sub') {
     const [w, s] = findS(m.id), c = ctxOf(w, D);
-    const opts = (s.kind === 'strength' ? ['strA', 'strB', 'strC'] : SUBS[s.kind]).filter(k => k !== s.cat);
+    const opts = SUBS[s.kind].filter(k => k !== s.cat);
     html = `<h2>Substitute ${esc(s.title)}</h2><p class="muted">Pick an equivalent session. Single exercises can be swapped inside a strength workout.</p>
       <div class="list">${opts.map(k => { const b = build(k, c, D); return `<button class="srow g-${b.kind}" data-a="subpick" data-v="${k}">${ico(b.kind)}<span class="sx"><b>${esc(b.title)}</b><small>${meta(b)}</small></span></button>`; }).join('')}</div>
       <div class="acts"><button class="btn ghost" data-a="close">Cancel</button></div>`;
+  } else if (m.type === 'add') {
+    // For a day of the week you're building (m.mi), or for one date (m.dk)
+    const c = m.dk ? ctxOf(getWeek(weekKeyOf(parseYmd(m.dk))), D) : NOW();
+    html = `<h2>Add a workout</h2><p class="muted">${m.dk ? fmtDate(parseYmd(m.dk)) : `Every ${MON(m.mi)}`}</p>
+      <div class="pick padd">${[...KINDS, 'own'].map(k => `<button data-a="addkind" data-v="${k}" aria-pressed="${m.kind === k}">${KIND[k] || 'Your own'}</button>`).join('')}</div>
+      ${m.kind === 'own' ? `<div class="row">
+        <label class="fld"><span>Name</span><input id="ow-n" maxlength="60" placeholder="e.g. Climbing"></label>
+        <label class="fld"><span>Counts as</span><select id="ow-k">${KINDS.map(k => `<option value="${k}">${KIND[k]}</option>`).join('')}</select></label>
+        <label class="fld"><span>Minutes</span><input id="ow-m" inputmode="numeric" placeholder="30"></label>
+        <label class="fld"><span>Effort</span><select id="ow-i"><option value="easy">Easy</option><option value="moderate" selected>Moderate</option><option value="hard">Hard</option></select></label>
+        <label class="fld"><span>Distance for a swim (${unitP()}, optional)</span><input id="ow-d" inputmode="numeric"></label></div>
+        <label class="fld"><span>What to do (optional)</span><textarea id="ow-x" rows="2" maxlength="500"></textarea></label>
+        <div class="acts"><button class="btn" data-a="addown">Add</button><button class="btn ghost" data-a="close">Cancel</button></div>`
+      : `<div class="list">${CHOICES[m.kind].map(k => { const b = bodyOf({ c: k }, c, D); return `<button class="srow g-${b.kind}" data-a="addpick" data-v="${k}">${ico(b.kind)}<span class="sx"><b>${esc(MIX_NAME[k] || b.title)}</b><small>${MIX[k] ? (m.dk ? `This week: ${esc(b.title)} · ${fmtMin(b.min)}` : 'Changes weekly') : meta(b)}</small></span></button>`; }).join('')}</div>
+        <div class="acts"><button class="btn ghost" data-a="close">Cancel</button></div>`}`;
   } else if (m.type === 'reset') {
     html = `<h2>Reset everything?</h2><p>${`This deletes every week, log and setting ${Sync.state.email ? 'on all your signed-in devices' : 'in this browser'}.`} Copy a backup first if you might want it.</p><div class="acts"><button class="btn danger" data-a="reset-yes">Delete all data</button><button class="btn ghost" data-a="close">Cancel</button></div>`;
   }
@@ -686,9 +757,9 @@ function beginWorkout(id) {
   restartClock(s); commit(w);
 }
 function workoutCells(w, s) {
-  const l = s.log || {}, str = s.kind === 'strength', cell = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
+  const l = s.log || {}, str = lifts(s), cell = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
   const clock = `<button id="bar-clock" class="clock" data-a="clock-reset" data-id="${s.id}" title="Tap to restart the timer"><small>Timer</small><b>0:00</b></button>`;
-  if (isDone(s)) return [str ? cell('Sets done', `${setsLogged(s)}/${setsTotal(s)}`) : s.kind === 'swim' ? cell('Distance', `${num(+l.dist || s.dist)} ${unitP()}`) : '',
+  if (isDone(s)) return [str ? cell('Sets done', `${setsLogged(s)}/${setsTotal(s)}`) : s.kind === 'swim' ? (+l.dist || s.dist ? cell('Distance', `${num(+l.dist || s.dist)} ${unitP()}`) : '') : '',
     cell('Time', +l.min ? fmtMin(+l.min) : '–'), ...(s.kind === 'mobility' ? [] : [cell('Avg HR', l.hr || '–'), cell('Effort', l.rpe ? `${l.rpe}/10` : '–')])].join('');
   if (str) {
     const dk = ymd(dateOf(w, s.day));
@@ -698,7 +769,7 @@ function workoutCells(w, s) {
   }
   if (s.kind === 'mobility') return cell('Drills', s.secs.flatMap(x => x.it).length) + cell('Planned', fmtMin(s.min)) + clock;
   const z = s.zone.match(/\{z(\d)\}/), goal = z ? zoneTxt(+z[1]).slice(1, -1) : (s.zone.match(/RPE [\d–]+/) || [cap(s.int)])[0];
-  return (s.kind === 'swim' ? cell('Distance', `${num(s.dist)} ${unitP()}`) : '') + cell('Planned', fmtMin(s.min))
+  return (s.kind === 'swim' && s.dist ? cell('Distance', `${num(s.dist)} ${unitP()}`) : '') + cell('Planned', fmtMin(s.min))
     + (goal.endsWith(' bpm') ? cell('Target bpm', goal.slice(0, -4)) : cell('Target', goal)) + clock;
 }
 function tickBar() {
@@ -739,6 +810,8 @@ function render(anim) {
   if (h.startsWith('day-')) { html = viewDay(h.slice(4)); tab = h.slice(4) === todayKey() ? 'today' : 'plan'; }
   else if (h.startsWith('w-')) { beginWorkout(h.slice(2)); html = viewWorkout(h.slice(2)); tab = 'today'; }
   else if (h === 'plan') html = viewPlan();
+  else if (h === 'training') { html = viewTraining(); tab = 'plan'; }
+  else if (h === 'build') { html = viewBuild(); tab = 'plan'; }
   else if (h === 'progress') html = viewProgress();
   else if (h === 'prefs') html = viewPrefs();
   else { html = viewToday(); tab = 'today'; }
@@ -756,9 +829,9 @@ new ResizeObserver(fitToday).observe(main); // also when a host puts the page on
 document.fonts?.ready.then(fitToday);
 const TABS = ['today', 'plan', 'progress', 'prefs'];
 function direction(from, to) {
-  const depth = h => h.startsWith('w-') ? 2 : h.startsWith('day-') ? 1 : 0, a = depth(from), b = depth(to);
+  const depth = h => h.startsWith('w-') || h === 'build' ? 2 : h.startsWith('day-') || h === 'training' ? 1 : 0, a = depth(from), b = depth(to);
   if (a !== b) return b > a ? 'open' : 'back';
-  if (b === 2) return (findS(to.slice(2))[1]?.ord ?? 0) >= (findS(from.slice(2))[1]?.ord ?? 0) ? 'right' : 'left';
+  if (b === 2 && [from, to].every(h => h.startsWith('w-'))) return (findS(to.slice(2))[1]?.ord ?? 0) >= (findS(from.slice(2))[1]?.ord ?? 0) ? 'right' : 'left';
   if (b === 1) return to >= from ? 'right' : 'left'; // day-2026-12-24: dates sort as text
   return TABS.indexOf(to) >= TABS.indexOf(from) ? 'right' : 'left';
 }
@@ -772,6 +845,14 @@ addEventListener('hashchange', () => {
 const go = hash => { if (location.hash === '#' + hash) render(); else location.hash = hash; };
 
 // ---------- actions ----------
+// Puts the workout chosen in the "Add a workout" box where it was asked for
+function addChosen(e) {
+  const { dk, mi } = ui.modal;
+  ui.modal = null;
+  if (!dk) { const days = ownDays(); days[mi].push(e); saveOwn(days); return; }
+  const d = parseYmd(dk), w = getWeek(weekKeyOf(d)), s = addWorkout(w, dayIdx(d), e, D);
+  commit(w); render(); toast(`${s.title} added`);
+}
 function setStatus(id, status) { const [w, s] = findS(id); s.status = status; if (status === 'planned') { delete s.started; delete s.first; delete s.clock; } commit(w); refreshFrom(curKey()); render(); }
 // Copies whatever is in the log form onto the session. Runs on every keystroke, so leaving mid-workout loses nothing.
 function readLog(s) {
@@ -809,6 +890,29 @@ document.addEventListener('click', e => {
   else if (a === 'plan-to') { const d = parseYmd(b.dataset.k); ui.month = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; location.hash = 'plan'; }
   else if (a === 'setup-done') { D.settings.setup = true; touch('core'); render(); }
   else if (a === 'logopen') { ui.logOpen[id] = true; render(); document.getElementById('log')?.scrollIntoView({ block: 'start' }); }
+  else if (a === 'useplan') { setSetting('plan', b.dataset.v); toast(`Training for: ${PLANS[planOf(D)].name}`); go(D.settings.setup ? 'plan' : 'today'); }
+  else if (a === 'copyplan') {
+    // Your own plan may hold work: it's only replaced once you say so
+    if (D.settings.own && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Replace your own plan with this?'; return; }
+    setSetting('own', ownFrom(b.dataset.v, D)); go('build');
+  }
+  else if (a === 'badd') { ui.modal = { type: 'add', mi: +b.dataset.d, kind: 'swim' }; renderModal(); }
+  else if (a === 'addw') { ui.modal = { type: 'add', dk: b.dataset.d, kind: 'swim' }; renderModal(); }
+  else if (a === 'addkind') { ui.modal.kind = b.dataset.v; renderModal(); }
+  else if (a === 'addpick') addChosen({ c: b.dataset.v });
+  else if (a === 'addown') {
+    const v = f => document.getElementById(`ow-${f}`).value.trim(), min = Math.round(+v('m')) || 30, dist = Math.round(+v('d')) || 0;
+    if (!v('n')) { toast('Give it a name'); document.getElementById('ow-n').focus(); return; }
+    addChosen({ own: { k: v('k'), n: v('n'), m: clampI(min, 1, 600), i: v('i'), ...(v('k') === 'swim' && dist > 0 ? { d: dist } : {}), ...(v('x') ? { x: v('x') } : {}) } });
+  }
+  else if (a === 'bopt' || a === 'bup' || a === 'bdel') {
+    const days = ownDays(), day = days[+b.dataset.d], i = +b.dataset.i;
+    if (a === 'bdel') day.splice(i, 1);
+    else if (a === 'bup') [day[i - 1], day[i]] = [day[i], day[i - 1]];
+    else if (day[i].o) delete day[i].o; else day[i].o = 1;
+    const at = main.scrollTop; saveOwn(days); main.scrollTop = at;
+  }
+  else if (a === 'dropw') { const [w] = findS(id); if (dropSession(w, id)) { render(); toast('Removed'); } }
   else if (a === 'skip') setStatus(id, 'skipped');
   else if (a === 'undo') setStatus(id, 'planned');
   else if (a === 'complete') { const [w, s] = findS(id); readLog(s); s.log.at = s.log.at || Date.now(); s.status = b.dataset.m === '1' ? 'modified' : 'done'; commit(w); refreshFrom(curKey()); toast('Saved. Nice work.'); go('today'); }
@@ -944,8 +1048,13 @@ function setSetting(f, v) {
     return true;
   }
   if (f === 'deloadEvery' || f === 'runsPerWeek') v = +v;
+  if (f === 'plan') {
+    if (!PLANS[v] || v === planOf(D)) return false;
+    // Your own starts as a copy of the plan you have
+    if (v === 'own' && !D.settings.own) { D.settings.own = ownFrom(planOf(D), D); touch(setKey('own')); }
+  }
   D.settings[f] = v; touch(setKey(f));
-  if (['start', 'deloadEvery', 'runsPerWeek'].includes(f)) refreshFrom(curKey());
+  if (['start', 'deloadEvery', 'runsPerWeek', 'plan'].includes(f) || (f === 'own' && planOf(D) === 'own')) refreshFrom(curKey());
   return true;
 }
 
@@ -994,7 +1103,7 @@ if (!window.TEMPO_HOSTED && 'serviceWorker' in navigator && (location.protocol =
 // Tempo runs inside the dashboard, which reads and ticks workouts through this. Nothing here is used by Tempo itself.
 function plain(t) { return String(t).replace(/\{z(\d)\}/g, (_, n) => zoneTxt(+n)).replace(/\{u\}/g, unitP()); }
 function steps(w, s) {
-  if (s.kind !== 'strength') return s.secs.map(x => ({ name: x.n, detail: plain(x.it[0]) }));
+  if (!lifts(s)) return s.secs.map(x => ({ name: x.n, detail: plain(x.it[0]) }));
   return s.ex.map(e => {
     const t = target(e, D, ymd(dateOf(w, s.day)), w.ph?.deload);
     return { name: EX[e.id].n, detail: `${e.sets} × ${t.r}${EX[e.id].type === 'time' ? ' s' : EX[e.id].type === 'carry' ? ` ${unitP()}` : ''}${t.w ? ` at ${t.w} ${unitW()}` : ''}` };
@@ -1024,6 +1133,9 @@ window.TempoApp = {
     }));
   },
   settings: () => ({ ...D.settings }),
+  // The plans to choose from (setSetting 'plan'), and the one in use
+  plans: () => Object.entries(PLANS).map(([id, p]) => ({ id, name: p.name })),
+  plan: () => planOf(D),
   // This week's "How recovered do you feel?" (1 Fresh to 5 Drained, null until answered); null before the plan starts
   recovery() { const w = D.settings.setup && ensureCurrent(); return w ? { week: w.key, answer: D.checkins[w.key]?.fatigue ?? null } : null; },
   setRecovery(v) { const w = D.settings.setup && ensureCurrent(); if (!w || !(+v >= 1 && +v <= 5)) return; D.checkins[w.key] = { fatigue: +v }; touch('core'); redraw(); },

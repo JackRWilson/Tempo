@@ -1,6 +1,6 @@
 # Tempo
 
-A mobile-friendly hybrid training planner for swimming, cycling, running, strength and mobility. It generates a continuous weekly plan: workouts rotate, strength uses double progression, and every fourth week is a deload.
+A mobile-friendly hybrid training planner for swimming, cycling, running, strength and mobility. Pick what you're training for (triathlon, running, swimming, cycling, lifting, running and lifting, or general fitness), or build your own week. It generates a continuous weekly plan: workouts rotate, strength uses double progression, and every fourth week is a deload.
 
 What you log changes what comes next:
 
@@ -60,7 +60,7 @@ Sync uses the same Supabase project as Tally and the Life Dashboard. It needs th
 | `js/sync.js` | Optional sign-in and sync |
 | `js/ui.js` | Views and interactions |
 | `vendor/supabase.js` | Sign-in and database library, downloaded only by people who sign in |
-| `test/` | Merge tests: `node --test` |
+| `test/` | Tests for merging, week starts and plans: `node --test` |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installable app and offline support |
 
 Installed copies pick up new deploys automatically whenever they're online. If a phone ever seems stuck on an old version, bump the version in `js/version.js` (also shown at the bottom of Settings).

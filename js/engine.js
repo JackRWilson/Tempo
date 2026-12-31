@@ -175,8 +175,8 @@ B['bike-long'] = c => {
   return bike({ title: 'Long aerobic ride', purpose: 'Your longest bike session: aerobic endurance and time in the saddle.', int: tempo ? 'moderate' : 'easy', zone: tempo ? 'Zone 2 {z2} with Zone 3 {z3} blocks' : 'Zone 2 {z2}', min: m,
     secs: [{ n: 'Warm-up', it: ['10 min easy'] },
       { n: 'Main set', it: tempo ? [`${m - 20} min Zone 2 {z2}`, 'In the second half: 2 × 10 min Zone 3 {z3}, 5 min easy between', 'Change hand position and cadence every 10 min'] : [`${m - 20} min steady Zone 2 {z2}`, 'Practise fuelling: drink every 15 min', 'Vary cadence 80–95 to stay fresh'] },
-      { n: 'Cool-down', it: ['10 min easy, then straight to the brick run'] }],
-    eq: 'Stationary bike, bottles, fuel, towel; treadmill nearby for the brick', alt: 'Split into 2 rides on the same day if needed.' }, c);
+      { n: 'Cool-down', it: [c.brick ? '10 min easy, then straight to the brick run' : '10 min easy spin'] }],
+    eq: `Stationary bike, bottles, fuel, towel${c.brick ? '; treadmill nearby for the brick' : ''}`, alt: 'Split into 2 rides on the same day if needed.' }, c);
 };
 B['alt-elliptical'] = c => ({ kind: 'bike', title: 'Elliptical or rower (Zone 2)', purpose: 'Low-impact aerobic substitute when the bike is unavailable.', int: 'easy', zone: 'Zone 2 {z2}', min: 40, eq: 'Elliptical or rowing machine',
   secs: [{ n: 'Session', it: ['5 min easy', '30 min Zone 2 {z2}', '5 min easy'] }], tips: ['Counts toward bike volume for the week.'], alt: 'Any low-impact cardio machine.' });
@@ -214,6 +214,24 @@ B['run-cruise'] = c => {
     secs: [{ n: 'Warm-up', it: ['8 min easy', '3 × 20 s strides'] }, { n: 'Main set', it: [`${n} × 3 min at low Zone 4 {z4} (RPE 7), controlled: you could do one more`, '90 s easy jog between'] }, { n: 'Cool-down', it: ['8 min easy'] }],
     alt: 'Tired: 3 reps only, or make it a tempo run.' });
 };
+B['run-long'] = c => {
+  const m = c.deload ? 40 : Math.min(90, 45 + 5 * (c.bw - 1) + 5 * (c.block - 1));
+  return run({ title: 'Long run', purpose: 'Your longest run of the week: endurance, and legs that hold up.', int: 'moderate', zone: 'Zone 2 {z2}', min: m,
+    secs: [{ n: 'Warm-up', it: ['5 min very easy jog'] }, { n: 'Main set', it: [`${m - 10} min steady, Zone 2 {z2}`, 'Slow enough to talk in full sentences', 'Over an hour: bring water, and something to eat'] }, { n: 'Cool-down', it: ['5 min walk'] }],
+    alt: 'Short on time: 40 min easy.' });
+};
+B['run-intervals'] = c => {
+  const n = step(c, [5, 6, 7]);
+  return run({ title: 'Hard intervals', purpose: 'Repeats near your limit, to raise your top end.', int: 'hard', zone: 'Zone 5 {z5} on the reps, very easy between', min: 20 + n * 4 - 2,
+    secs: [{ n: 'Warm-up', it: ['10 min easy', '3 × 20 s strides'] }, { n: 'Main set', it: [`${n} × 2 min hard, RPE 8–9`, '2 min easy jog or walk between', 'Run them evenly: the last as fast as the first'] }, { n: 'Cool-down', it: ['10 min easy'] }],
+    alt: 'Tired: 1 min reps instead of 2.' });
+};
+B['run-hills'] = c => {
+  const n = step(c, [6, 8, 10]);
+  return run({ title: 'Hill repeats', purpose: 'Short climbs for strength and good form, with less pounding than flat sprints.', int: 'hard', zone: 'Zone 4–5 {z4} uphill, easy back down', min: 20 + Math.round(n * 2.25), eq: 'A steady hill, or a treadmill at 5–7% incline',
+    secs: [{ n: 'Warm-up', it: ['10 min easy'] }, { n: 'Main set', it: [`${n} × 45 s uphill, strong but smooth`, 'Easy jog or walk back down, about 90 s', 'Lean from the ankles, short quick steps'] }, { n: 'Cool-down', it: ['10 min easy'] }],
+    alt: 'No hill: 30 s fast, 90 s easy on the flat.' });
+};
 B['run-brick'] = c => {
   const m = c.deload ? 12 : step(c, [15, 18, 20]), fin = !c.deload && c.block >= 2;
   return run({ title: 'Brick run', purpose: 'Run straight off the bike to train the transition legs.', int: 'easy', zone: fin ? 'Zone 2 {z2}, last 5 min Zone 3 {z3}' : 'Zone 2 {z2}', min: m + 2, eq: 'Treadmill next to the bike, shoes ready',
@@ -247,17 +265,75 @@ function strengthSession(tpl, c, D) {
     tips: ['Log weight, reps and RIR for every set. Your next target is calculated from it.', 'Tick "form felt off" if needed and the weight will hold.'], alt: 'Short on time: do the first four exercises only.' };
 }
 
-// ---------- week template ----------
-const PLAN = [
-  [['str-a', 'strA'], ['swim-tech', 'swim-tech']],
-  [['bike-hard', c => pick(['bike-tempo', 'bike-threshold', 'bike-z5', 'bike-hill'], c.ri)], ['run-1', 'run-easy']],
-  [['str-b', 'strB'], ['mob-1', c => c.gi % 2 ? 'mob-itb' : 'mob-hips']],
-  [['swim-int', c => c.deload ? 'swim-tech' : pick(['swim-threshold', 'swim-speed', 'swim-mixed', 'swim-pace'], c.ri)], ['run-3', c => c.deload ? 'run-easy' : pick(['run-tempo', 'run-fartlek', 'run-progression', 'run-cruise'], c.ri), 'third']],
-  [['str-c', 'strC', 'opt'], ['bike-easy', c => c.deload ? 'bike-recovery' : pick(['bike-z2', 'bike-cadence', 'bike-z2'], c.ri)]],
-  [['bike-long', 'bike-long'], ['run-brick', 'run-brick']],
-  [['swim-long', c => pick(['swim-endurance', 'swim-steady', 'swim-longmix'], c.ri)], ['mob-3', c => c.gi % 2 ? 'mob-recovery' : 'mob-itb']],
-];
-const LABELS = { 'str-a': 'Upper-body strength', 'str-b': 'Lower-body strength', 'str-c': 'Athletic full-body' };
+// ---------- plans ----------
+// Workouts that change from week to week, by what kind of session they are
+const MIX = {
+  'mix-swim': c => c.deload ? 'swim-tech' : pick(['swim-threshold', 'swim-speed', 'swim-mixed', 'swim-pace'], c.ri),
+  'mix-swim-long': c => pick(['swim-endurance', 'swim-steady', 'swim-longmix'], c.ri),
+  'mix-bike': c => pick(['bike-tempo', 'bike-threshold', 'bike-z5', 'bike-hill'], c.ri),
+  'mix-bike-easy': c => c.deload ? 'bike-recovery' : pick(['bike-z2', 'bike-cadence', 'bike-z2'], c.ri),
+  'mix-run': c => c.deload ? 'run-easy' : pick(['run-tempo', 'run-fartlek', 'run-progression', 'run-cruise'], c.ri),
+  'mix-run-fast': c => c.deload ? 'run-easy' : pick(['run-tempo', 'run-intervals', 'run-cruise', 'run-hills', 'run-progression', 'run-fartlek'], c.ri),
+  'mix-mob': c => c.gi % 2 ? 'mob-itb' : 'mob-hips',
+  'mix-mob-rec': c => c.gi % 2 ? 'mob-recovery' : 'mob-itb',
+};
+const MIX_NAME = { 'mix-swim': 'Swim intervals', 'mix-swim-long': 'Long swim', 'mix-bike': 'Hard ride', 'mix-bike-easy': 'Easy ride', 'mix-run': 'Faster run', 'mix-run-fast': 'Speed and hills', 'mix-mob': 'Hips and maintenance', 'mix-mob-rec': 'Recovery and maintenance' };
+// A run picked by name has no easier-week version of its own: an easy run takes its place
+const FASTER_RUNS = ['run-tempo', 'run-fartlek', 'run-progression', 'run-cruise', 'run-intervals', 'run-hills'];
+const resolve = (cat, c) => MIX[cat] ? MIX[cat](c) : c.deload && FASTER_RUNS.includes(cat) ? 'run-easy' : cat;
+
+/* The plans to choose from. days: Monday to Sunday, each a list of workouts; "?" marks an optional one, and "name=" sets
+   the slot, which is part of the ids of the triathlon plan's sessions, so those never change. "own" is the one you build. */
+const PLANS = {
+  tri: { name: 'Triathlon', about: 'Swimming, cycling and running, with strength and mobility to back them up.', days: [
+    ['str-a=strA', 'swim-tech=swim-tech'], ['bike-hard=mix-bike', 'run-1=run-easy'], ['str-b=strB', 'mob-1=mix-mob'], ['swim-int=mix-swim', 'run-3=mix-run'],
+    ['str-c=strC?', 'bike-easy=mix-bike-easy'], ['bike-long=bike-long', 'run-brick=run-brick'], ['swim-long=mix-swim-long', 'mob-3=mix-mob-rec']] },
+  run: { name: 'Running', about: 'Four runs a week: two easy, one faster and a long one that grows. Strength is optional.', days: [
+    ['run-easy'], ['strC?'], ['mix-run-fast'], ['mix-mob'], ['run-easy'], [], ['run-long']] },
+  swim: { name: 'Swimming', about: 'Four swims a week: technique, intervals, a steady one and a long one. Strength is optional.', days: [
+    ['swim-tech'], ['strA?'], ['mix-swim'], ['mob-thoracic'], ['swim-steady'], [], ['mix-swim-long']] },
+  bike: { name: 'Cycling', about: 'A hard ride, an easy one, a long one and a recovery spin. Strength is optional.', days: [
+    ['strC?'], ['mix-bike'], ['mob-post'], ['mix-bike-easy'], [], ['bike-long'], ['bike-recovery?']] },
+  lift: { name: 'Lifting', about: 'Upper and lower body, twice each. The weights go up as you log your sets.', days: [
+    ['strA'], ['strB'], ['mob-hips?'], ['strA'], ['strB'], ['bike-z2?'], []] },
+  runlift: { name: 'Running and lifting', about: 'Three runs and two strength days, placed so your legs get to recover.', days: [
+    ['strA'], ['mix-run'], ['strB'], ['run-easy'], ['mix-mob?'], ['run-long'], []] },
+  fit: { name: 'General fitness', about: 'Two full-body strength days and two easy cardio days. A good place to start.', days: [
+    ['strD'], ['run-easy'], [], ['strD'], ['mix-mob?'], ['bike-z2'], []] },
+  own: { name: 'Your own', about: 'Build your week yourself: any workout, on any day.' },
+};
+const planOf = D => PLANS[D.settings.plan] ? D.settings.plan : 'tri';
+const tally = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+// Which plan a session was made by: untouched ones of another plan give way to the current one (refreshPlanned)
+const planKey = D => planOf(D) === 'own' ? `own-${tally(JSON.stringify(D.settings.own || []))}` : planOf(D);
+/* A plan's week, Monday to Sunday. Each workout: { slot, c: what it is, o: optional }, or in place of c
+   own: { k: sport, n: name, m: minutes, d: a swim's distance, x: what to do }. */
+function planDays(id, D) {
+  if (id === 'own') return Array.from({ length: 7 }, (_, mi) => (D.settings.own?.[mi] || []).map((e, i) => ({ ...e, slot: `own-${mi}-${i}` })));
+  return PLANS[id].days.map((day, mi) => day.map((t, i) => {
+    const [, slot, c, o] = t.match(/^(?:(.+)=)?([^?]+)(\??)$/);
+    return { slot: slot || `${id}-${mi}-${i}`, c, ...(o ? { o: 1 } : {}) };
+  })).map(day => day.filter(e => !(e.slot === 'run-3' && +D.settings.runsPerWeek === 2)));
+}
+// A plan as the start of your own
+const ownFrom = (id, D) => planDays(id, D).map(day => day.map(({ slot, ...e }) => e));
+// A long ride leads into the brick run only where one follows it
+const leadsToBrick = D => planDays(planOf(D), D).some(day => day.some(e => e.c === 'run-brick'));
+
+// A workout you wrote yourself. Nothing about it adapts.
+function ownBody(o) {
+  const min = +o.m || 30;
+  return { kind: o.k, title: o.n, purpose: 'A workout of your own.', int: o.i || 'moderate', zone: 'As you planned it', min, est: min, eq: 'Whatever you need', adj: '', cat: 'own',
+    secs: [{ n: 'Workout', it: [o.x || o.n] }], tips: ['Log how it went, so your progress counts it.'], alt: 'Anything similar.',
+    ...(o.k === 'swim' ? { dist: +o.d || 0 } : {}), ...(o.k === 'strength' ? { tpl: '', ex: [] } : {}) };
+}
+// The session for one workout of a plan, in the week c stands for
+function bodyOf(e, c, D) {
+  if (e.own) return ownBody(e.own);
+  const cat0 = resolve(e.c, c), kind = kindOf(cat0), a = adapt(kind, c, D), cat = resolve(e.c, a), body = build(cat, c, D);
+  if (cat !== cat0) body.adj = adjText(kind, a.lvl);
+  return body;
+}
 
 // est is the generic time estimate; min is that estimate scaled to how long you actually take.
 function build(cat, c, D) {
@@ -272,26 +348,29 @@ function build(cat, c, D) {
   const min = b.kind === 'bike' || b.kind === 'run' ? est : Math.max(by, Math.round(est * timeFactor(b, c.key, D) / by) * by);
   return { ...b, est, min, cat };
 }
-const ctxOf = (w, D) => ({ ...w.ph, key: w.key });
-const thirdRunOn = (c, D) => +D.settings.runsPerWeek !== 2;
+const ctxOf = (w, D) => ({ ...w.ph, key: w.key, brick: leadsToBrick(D) });
 
 function generateWeek(key, D) {
   const ph = phaseFor(key, D);
   if (!ph) return null;
-  const w = { key, ph, sessions: [], v: 2 };
+  const pl = planKey(D), w = { key, ph, sessions: [], v: 2, pl };
   const c = ctxOf(w, D);
-  // PLAN runs Monday to Sunday, and each workout keeps its weekday whichever day the week starts on.
+  // Plans run Monday to Sunday, and each workout keeps its weekday whichever day the week starts on.
   // Nothing is planned before the day the plan starts.
-  PLAN.forEach((day, mi) => day.forEach(([slot, f, flag], ord) => {
+  planDays(planOf(D), D).forEach((day, mi) => day.forEach((e, ord) => {
     const di = (mi + 8 - WS) % 7;
-    if (flag === 'third' && !thirdRunOn(c, D)) return;
     if (ymd(addDays(parseYmd(key), di)) < D.settings.start) return;
-    const cat0 = typeof f === 'function' ? f(c) : f, kind = kindOf(cat0), a = adapt(kind, c, D);
-    const cat = typeof f === 'function' ? f(a) : f, body = build(cat, c, D);
-    if (cat !== cat0) body.adj = adjText(kind, a.lvl);
-    w.sessions.push({ id: `${key}-${slot}`, slot, day: di, ord, ...body, optional: flag === 'opt', status: 'planned', log: null });
+    w.sessions.push({ id: `${key}-${e.slot}`, slot: e.slot, day: di, ord, ...bodyOf(e, c, D), optional: !!e.o, status: 'planned', log: null, pl });
   }));
   return w;
+}
+
+// Puts a workout of your choice on a day. Its slot is unique, so it can be told apart on every device.
+function addWorkout(w, day, e, D) {
+  const slot = `x${Date.now().toString(36)}`, ord = Math.max(-1, ...w.sessions.filter(s => s.day === day).map(s => s.ord)) + 1;
+  const s = { id: `${w.key}-${slot}`, slot, day, ord, ...bodyOf(e, ctxOf(w, D), D), optional: false, status: 'planned', log: null, custom: true, added: true };
+  w.sessions.push(s);
+  return s;
 }
 
 /* Groups the weeks by the week start in d.settings, and makes it the one in use. Weeks kept under another start
@@ -335,19 +414,23 @@ function refreshPlanned(w, D) {
   const fresh = generateWeek(w.key, D);
   // A day that has arrived is locked: its workouts never change after the fact, even when
   // a log elsewhere teaches the planner something. Only days still ahead are planned again.
-  const today = todayKey();
-  const arrived = day => ymd(addDays(parseYmd(w.key), day)) <= today;
-  const keep = w.sessions.filter(s => s.status !== 'planned' || s.custom || s.log || s.started || arrived(s.day));
+  // After choosing another plan, today is still open: only what you have done, changed or logged stays.
+  const today = todayKey(), pl = planKey(D), dateOf = day => ymd(addDays(parseYmd(w.key), day));
+  const other = s => (s.pl || 'tri') !== pl, touched = s => s.status !== 'planned' || s.custom || s.log;
+  const switched = other(w) || w.sessions.some(s => !touched(s) && other(s) && dateOf(s.day) >= today);
+  const arrived = day => switched ? dateOf(day) < today : dateOf(day) <= today;
+  const keep = w.sessions.filter(s => touched(s) || (s.started && !other(s)) || arrived(s.day));
   const byId = Object.fromEntries(w.sessions.map(s => [s.id, s]));
   const out = keep.slice();
   for (const f of fresh.sessions) {
     if (out.some(s => s.id === f.id)) continue;
-    const old = byId[f.id];
+    const same = byId[f.id], old = same && !other(same) ? same : null;
     if (arrived(old && old.moved ? old.day : f.day)) continue;
     if (old?.started) Object.assign(f, { started: old.started, first: old.first, clock: old.clock });
     out.push(old && old.moved ? { ...f, day: old.day, ord: old.ord, moved: true } : f);
   }
   w.sessions = out;
+  w.pl = pl;
 }
 
 // ---------- learning from logs ----------
@@ -403,7 +486,7 @@ function timeFactor(b, key, D) {
   const all = logged(D, s => s.kind === b.kind && +s.log.min > 0, weekEnd(key)), same = all.filter(x => x.s.tpl === b.tpl);
   const r = (same.length ? same : all).slice(-4).map(({ s }) => {
     let est = s.est || s.min;
-    if (s.kind === 'swim' && +s.log.dist) est *= +s.log.dist / s.dist;
+    if (s.kind === 'swim' && +s.log.dist && s.dist) est *= +s.log.dist / s.dist;
     if (s.kind === 'strength') {
       const n = Object.values(s.log.ex || {}).reduce((a, e) => a + (e.sets || []).filter(x => +x?.r > 0).length, 0), all = s.ex.reduce((a, e) => a + e.sets, 0);
       if (n && n < all) est = 8 + (est - 8) * n / all;
@@ -470,6 +553,7 @@ function warnings(w) {
     if (has(d, tpl('A')) && has(d + 1, tpl('A'))) out.push(`Upper-body strength on ${a} and ${b}: the same muscles need 48 h.`);
     if (has(d, tpl('B')) && has(d + 1, tpl('B'))) out.push(`Lower-body strength on ${a} and ${b}: the same muscles need 48 h.`);
     if ((has(d, tpl('B')) && has(d + 1, tpl('C'))) || (has(d, tpl('C')) && has(d + 1, tpl('B')))) out.push(`Lower and athletic strength on ${a} and ${b}: both load the legs.`);
+    if (has(d, tpl('D')) && has(d + 1, tpl('D'))) out.push(`Full-body strength on ${a} and ${b}: the same muscles need 48 h.`);
     if (has(d, tpl('B')) && has(d + 1, s => s.kind !== 'strength' && isHard(s) && (s.kind === 'bike' || s.kind === 'run'))) out.push(`Lower-body strength on ${a} leaves tired legs for ${b}'s hard ${by[d + 1].find(s => isHard(s)).kind} session.`);
     if (has(d, s => s.kind === 'run') && has(d + 1, s => s.kind === 'run')) out.push(`Runs on ${a} and ${b}: back-to-back running days stack up impact.`);
     const legHard = x => (x.kind === 'strength' && x.tpl === 'B') || ((x.kind === 'bike' || x.kind === 'run') && isHard(x));
@@ -509,6 +593,11 @@ function easier(s, c, D) {
 const SUBS = {
   swim: ['swim-tech', 'swim-threshold', 'swim-speed', 'swim-mixed', 'swim-pace', 'swim-endurance', 'swim-steady', 'swim-longmix', 'bike-z2'],
   bike: ['bike-z2', 'bike-tempo', 'bike-threshold', 'bike-z5', 'bike-hill', 'bike-cadence', 'bike-recovery', 'bike-long', 'alt-elliptical'],
-  run: ['run-easy', 'run-tempo', 'run-fartlek', 'run-progression', 'run-cruise', 'run-brick', 'run-bike-sub', 'alt-elliptical'],
+  run: ['run-easy', 'run-long', 'run-tempo', 'run-fartlek', 'run-progression', 'run-cruise', 'run-intervals', 'run-hills', 'run-brick', 'run-bike-sub', 'alt-elliptical'],
   mobility: Object.keys(MOB).map(k => 'mob-' + k),
+  strength: ['strA', 'strB', 'strC', 'strD'],
 };
+// Everything there is to put in a week, by sport: the ones that change weekly first
+const CHOICES = Object.fromEntries(['swim', 'bike', 'run', 'strength', 'mobility'].map(k => [k,
+  [...Object.keys(MIX).filter(m => m.startsWith(k === 'mobility' ? 'mix-mob' : `mix-${k}`)), ...SUBS[k].filter(c => kindOf(c) === k && c !== 'run-bike-sub')]]));
+const catTitle = (cat, D) => MIX_NAME[cat] || build(cat, { ri: 0, gi: 0, block: 1, bw: 1, deload: false, every: 4, key: weekKeyOf(new Date()) }, D).title;

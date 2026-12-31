@@ -107,7 +107,7 @@ const EX = {
 
 // Strength templates. Each slot keeps its exercise for two training blocks; slots rotate on alternating blocks.
 const STR = {
-  A: { title: 'Upper-body strength', short: 'Upper', purpose: 'Build chest, back, shoulder and arm strength and size while keeping the shoulders healthy for swimming.', group: 'upper',
+  A: { title: 'Upper-body strength', short: 'Upper', purpose: 'Build chest, back, shoulder and arm strength and size while keeping the shoulders healthy.', group: 'upper',
     slots: [
       { k: 'a1', pool: ['incline-db', 'flat-db', 'machine-chest'], sets: 3, lo: 8, hi: 12, rest: 120, rir: '1–2' },
       { k: 'a2', pool: ['lat-pulldown', 'pullup', 'neutral-pulldown'], sets: 3, lo: 8, hi: 12, rest: 120, rir: '1–2' },
@@ -137,6 +137,15 @@ const STR = {
       { k: 'c4', ss: 'Superset 2', pool: ['db-swing', 'hip-thrust', 'box-squat-jump'], sets: 3, lo: 6, hi: 10, rest: 60, rir: '3' },
       { k: 'c5', ss: 'Finisher', pool: ['farmer-carry', 'suitcase-carry'], sets: 3, lo: 30, hi: 40, rest: 60, rir: '2' },
       { k: 'c6', ss: 'Finisher', pool: ['bird-dog', 'pallof', 'copenhagen', 'sl-bridge'], sets: 2, lo: 8, hi: 12, rest: 30, rir: '3' },
+    ] },
+  D: { title: 'Full-body strength', short: 'Full body', purpose: 'One exercise for each big movement: squat, push, hinge and pull, plus your trunk.', group: 'full',
+    slots: [
+      { k: 'd1', pool: ['goblet-squat', 'leg-press', 'hack-squat'], sets: 3, lo: 8, hi: 12, rest: 120, rir: '2' },
+      { k: 'd2', pool: ['flat-db', 'machine-chest', 'incline-db'], sets: 3, lo: 8, hi: 12, rest: 90, rir: '2' },
+      { k: 'd3', pool: ['db-rdl', 'rdl', 'hip-thrust'], sets: 3, lo: 8, hi: 12, rest: 120, rir: '2' },
+      { k: 'd4', pool: ['lat-pulldown', 'cable-row', 'one-arm-row'], sets: 3, lo: 8, hi: 12, rest: 90, rir: '2' },
+      { k: 'd5', pool: ['seated-db-ohp', 'machine-ohp', 'landmine-press'], sets: 2, lo: 8, hi: 12, rest: 90, rir: '2' },
+      { k: 'd6', pool: ['dead-bug', 'pallof', 'cable-crunch'], sets: 2, lo: 8, hi: 12, rest: 45, rir: '2' },
     ] },
 };
 

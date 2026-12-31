@@ -10,7 +10,7 @@ const STORE_KEY = 'tempo.v1';
 function defaults() {
   return {
     v: 4,
-    settings: { start: todayKey(), weekStart: 1, wunit: 'lb', punit: 'yd', maxHR: '', restHR: '', runsPerWeek: 3, deloadEvery: 4, setup: false },
+    settings: { start: todayKey(), weekStart: 1, wunit: 'lb', punit: 'yd', maxHR: '', restHR: '', runsPerWeek: 3, deloadEvery: 4, plan: 'tri', setup: false },
     weeks: {}, checkins: {}, overrides: {}, exSubs: {}, t: {},
   };
 }
@@ -67,6 +67,16 @@ function saveWeek(w, auto) {
   }
   D.weeks[w.key] = w;
   persistLocal();
+}
+// Takes out a workout you added. Its slot is remembered, so another device's copy doesn't bring it back.
+const goneKey = slot => `gone.${slot}`;
+function dropSession(w, id) {
+  const s = w.sessions.find(x => x.id === id);
+  if (!s?.added) return false;
+  w.sessions = w.sessions.filter(x => x !== s);
+  D.weeks[w.key] = w; delete D.t[id]; seen.delete(id);
+  touch(goneKey(s.slot));
+  return true;
 }
 // Saves what the planner worked out itself
 function saveDerived() { remember(); persistLocal(); }
@@ -179,11 +189,15 @@ function mergeData(mine, other, first) {
     if (tw || tl) out.t[k] = tl > tw && whole ? tl + 1 : Math.max(tw, tl);
   }
 
+  // Workouts you added and took out again, on either device
+  for (const d of [mine, other]) for (const [k, t] of Object.entries(d.t)) if (k.startsWith('gone.') && alive(d, t)) out.t[k] = Math.max(out.t[k] || 0, t);
+
   for (const key of new Set([...Object.keys(mine.weeks), ...Object.keys(other.weeks)])) {
     const a = mine.weeks[key], b = other.weeks[key], ids = new Set([a, b].flatMap(w => w ? w.sessions.map(s => s.id) : []));
     const sessions = [];
     for (const id of ids) {
       const sa = a?.sessions.find(s => s.id === id), sb = b?.sessions.find(s => s.id === id);
+      if (out.t[goneKey((sa || sb).slot)]) continue;
       const ta = sa ? stampOf(mine, sa) : -1, tb = sb ? stampOf(other, sb) : -1;
       const useA = sa && alive(mine, ta), useB = sb && alive(other, tb);
       if (!useA && !useB) continue;
